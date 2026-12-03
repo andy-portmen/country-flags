@@ -55,6 +55,26 @@
         <textarea id="ip-css" cols="5" placeholder="Use CSS rules to style the IP iframe (e.g. body {background-color: red;})"></textarea>
       </td>
     </tr>
+    <tr>
+      <td>Whitelist:</td>
+      <td colspan="2">
+        <textarea id="whitelist" rows="4" spellcheck="false" placeholder="example.com&#10;*.github.io"></textarea>
+      </td>
+    </tr>
+    <tr>
+      <td>Blacklist:</td>
+      <td colspan="2">
+        <textarea id="blacklist" rows="4" spellcheck="false" placeholder="bank.com"></textarea>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" class="comment">
+        One rule per line: <code>example.com</code> covers the domain and its subdomains,
+        <code>*.example.com</code> covers subdomains only, <code>*</code> matches any characters,
+        and <code>/regex/</code> is tested against the full URL. The whitelist limits the box to the
+        listed sites when non-empty; the blacklist always hides it and takes precedence.
+      </td>
+    </tr>
   </table>
   <div id="explore"></div>
   <p>For more options, use my <a href="https://add0n.com/country-flags.html">Country Flags &amp; IP WHOIS</a> extension.</p>

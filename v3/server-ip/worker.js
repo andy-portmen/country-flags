@@ -47,6 +47,65 @@ const xDNS = href => new Promise((resolve, reject) => {
 const cache = {};
 chrome.tabs.onRemoved.addListener(tabId => delete cache[tabId]);
 
+// Site filter. Each list has one rule per line: "example.com" covers the
+// domain and its subdomains, "*.example.com" covers subdomains only, "*"
+// matches any characters, and "/regex/flags" is tested against the full URL.
+// Lines starting with "#" are comments.
+const escapeRe = s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+
+const compileFilter = (() => {
+  let source;
+  let rules = [];
+
+  return list => {
+    if (list === source) {
+      return rules;
+    }
+    source = list;
+    rules = list.split('\n').map(s => s.trim()).filter(s => s && s.startsWith('#') === false)
+      .map(rule => {
+        const m = /^\/(.*)\/([a-z]*)$/.exec(rule);
+        if (m) {
+          try {
+            return {re: new RegExp(m[1], m[2])};
+          }
+          catch (e) {
+            return null;
+          }
+        }
+        return {pattern: rule.replace(/^https?:\/\//, '').split('/')[0].toLowerCase()};
+      }).filter(r => r !== null);
+
+    return rules;
+  };
+})();
+
+const matchHost = (hostname, pattern) => {
+  if (pattern.includes('*')) {
+    return new RegExp('^' + pattern.split('*').map(s => escapeRe(s)).join('.*') + '$').test(hostname);
+  }
+  return hostname === pattern || hostname.endsWith('.' + pattern);
+};
+
+// the whitelist only restricts once it has at least one rule; the blacklist
+// always excludes and wins when a site matches both lists
+const isAllowed = (whitelist, blacklist, url) => {
+  let hostname = '';
+  try {
+    hostname = (new URL(url)).hostname.toLowerCase();
+  }
+  catch (e) {}
+
+  const test = list => compileFilter(list || '')
+    .some(r => r.re ? r.re.test(url) : matchHost(hostname, r.pattern));
+
+  if (test(blacklist)) {
+    return false;
+  }
+  const w = compileFilter(whitelist || '');
+  return w.length === 0 || test(whitelist);
+};
+
 const resolve = (data, url, tabId) => {
   const {error} = data;
   let {ip} = data;
@@ -56,8 +115,13 @@ const resolve = (data, url, tabId) => {
     'padding': 73, // 5 + 16 + 5 + [ip] + 5 + 16 + 5 + 16 + 5
     'uppercase': true,
     'bottom': 20,
-    'left': 30
+    'left': 30,
+    'whitelist': '',
+    'blacklist': ''
   }, prefs => {
+    if (!isAllowed(prefs.whitelist, prefs.blacklist, url)) {
+      return;
+    }
     if (prefs['uppercase']) {
       ip = ip.toUpperCase();
     }
