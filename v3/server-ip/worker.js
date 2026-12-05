@@ -203,12 +203,15 @@ const resolve = (data, url, tabId) => {
             return;
           }
           window.__serverIpInjected = true;
+          // mark nodes with a data attribute instead of a plain class: the
+          // generic class name could collide with elements the page itself
+          // owns (they must neither be styled nor removed by this extension)
           const span = document.createElement('span');
-          span.classList.add('server-ip');
+          span.dataset.serverIp = '';
           span.title = 'Drag the flag and move to change the position';
           const iframe = document.createElement('iframe');
           iframe.setAttribute('src', dest);
-          iframe.classList.add('server-ip');
+          iframe.dataset.serverIp = '';
           iframe.style.bottom = y + 'px';
           iframe.style.left = x + 'px';
           iframe.style.width = width + 'px';
@@ -301,7 +304,9 @@ chrome.runtime.onMessage.addListener((request, sender) => {
       },
       func: () => {
         try {
-          document.querySelectorAll('.server-ip').forEach(e => e.remove());
+          // only remove nodes this extension created (see the data attribute
+          // in resolve()); the page might use the class name for its own UI
+          document.querySelectorAll('[data-server-ip]').forEach(e => e.remove());
         }
         catch (e) {}
       }

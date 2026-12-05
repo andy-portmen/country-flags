@@ -1,5 +1,5 @@
 @layer {
-  iframe.server-ip {
+  iframe[data-server-ip] {
     all: initial;
     z-index: calc(infinity) !important;
     color-scheme: light !important;
@@ -10,14 +10,14 @@
     background-color: #fff !important;
     border-radius: 0 !important;
     border: none !important;
-    anchor-name: --si-frame-anchor;
+    anchor-name: --server-ip-frame-anchor;
   }
-  span.server-ip {
+  span[data-server-ip] {
     all: initial;
     cursor: move !important;
     user-select: none !important;
     position: fixed !important;
-    position-anchor: --si-frame-anchor;
+    position-anchor: --server-ip-frame-anchor;
     left: anchor(left);
     top: anchor(top);
     width: 26px !important;
@@ -28,7 +28,7 @@
     background: transparent !important;
     opacity: 0 !important;
   }
-  span.server-ip.expanded {
+  span[data-server-ip].expanded {
     width: 512px !important;
     height: 512px !important;
     margin-left: -256px !important;
