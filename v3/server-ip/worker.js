@@ -2,7 +2,7 @@
 
 if (typeof importScripts !== 'undefined') {
   self.importScripts('worker/require.js', 'worker/vendor/jgeoip.js', 'worker/worker.js');
-  self.importScripts('cache.js');
+  self.importScripts('cache.js', 'filter.js');
 }
 
 {
@@ -46,20 +46,6 @@ const xDNS = href => new Promise((resolve, reject) => {
 
 const cache = {};
 chrome.tabs.onRemoved.addListener(tabId => delete cache[tabId]);
-
-// Site filter. Each list is a comma-separated set of host patterns:
-// "example.com" matches that host only and "*.example.com" matches the host
-// and all of its subdomains.
-const hostMatch = (pattern, hostname) => {
-  if (pattern.startsWith('*.')) {
-    const base = pattern.slice(2);
-    return hostname === base || hostname.endsWith('.' + base);
-  }
-  return hostname === pattern;
-};
-
-const toPatterns = list => String(list || '').split(/[\s,]+/).map(s => s.toLowerCase())
-  .filter(s => s);
 
 // the whitelist only restricts once it has at least one pattern; the blacklist
 // always excludes and wins when a host matches both lists

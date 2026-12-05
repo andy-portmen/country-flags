@@ -9,10 +9,6 @@ const showToast = (text, color = '', delay = 750) => {
   tid = window.setTimeout(() => toast.textContent = '', delay);
 };
 
-// each list is a comma-separated set of host patterns; "*.example.com" covers
-// the host and all of its subdomains, anything else is matched literally
-const hostRe = /^(?:\*\.)?[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?)*$/;
-const toPatterns = list => list.split(/[\s,]+/).map(s => s.toLowerCase()).filter(s => s);
 // non-ASCII (IDN) entries are converted to punycode, the form URL.hostname
 // reports so that the worker can match them; port and path are dropped by the
 // parser. What cannot be converted stays as-is and is reported as invalid

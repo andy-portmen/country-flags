@@ -19,6 +19,7 @@
       "worker/vendor/jgeoip.js",
       "worker/worker.js",
       "cache.js",
+      "filter.js",
       "worker.js"
     ]
   },
