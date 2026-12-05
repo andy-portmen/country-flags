@@ -272,7 +272,17 @@ const resolve = (data, url, tabId) => {
           }
         },
         args: [expected, prefs.left, prefs.bottom, prefs.padding + self.fsize(ip), dest, navigator.userAgent.includes('Firefox')]
-      }, () => chrome.runtime.lastError);
+      }, () => {
+        // injection is blocked on pages the browser protects (Web Store, PDF
+        // viewer, ...); explain on the toolbar instead of a silent no-op that
+        // leaves the stale 'Server IP' title in place
+        if (chrome.runtime.lastError) {
+          chrome.action.setTitle({
+            tabId,
+            title: 'Server IP cannot run on this page (restricted by the browser)'
+          });
+        }
+      });
     });
   });
 };
