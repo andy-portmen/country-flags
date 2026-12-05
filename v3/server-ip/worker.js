@@ -14,10 +14,13 @@ if (typeof importScripts !== 'undefined') {
   };
 }
 
-// use in case ip is not resolved by top_frame request
-const xDNS = href => new Promise((resolve, reject) => {
-  const {origin} = new URL(href);
+// the origin that requests issued by this extension itself carry as initiator
+const selfOrigin = new URL(chrome.runtime.getURL('')).origin;
 
+// xDNS jobs currently in flight, keyed by the origin they resolve for
+const inflight = new Map();
+
+const xDNSRun = (origin, href) => new Promise((resolve, reject) => {
   const controller = new AbortController();
   const signal = controller.signal;
   const done = (d, e) => {
@@ -32,10 +35,16 @@ const xDNS = href => new Promise((resolve, reject) => {
     }
   };
   const init = d => {
-    // only accept requests issued by this extension itself (they carry no
-    // tab id); an XHR from any page always carries that page's tab id, so
-    // requests from other tabs must not resolve this promise
-    if (d.tabId === -1) {
+    // only accept requests issued by this extension itself: an XHR from any
+    // page carries that page's tab id, and fetches issued by the page's own
+    // service worker report tabId -1 as well, so the extension's origin must
+    // also be verified as the initiator
+    let own = false;
+    try {
+      own = d.tabId === -1 && new URL(d.initiator).origin === selfOrigin;
+    }
+    catch (e) {}
+    if (own) {
       done(d);
     }
   };
@@ -47,8 +56,42 @@ const xDNS = href => new Promise((resolve, reject) => {
 
   fetch(href, {
     cache: 'no-cache',
+    // https://github.com/andy-portmen/country-flags/issues/79#issuecomment-1186255111
+    // 'omit' keeps the user's cookie jar out of this emulated navigation and
+    // 'manual' stops at redirects: a cross-origin redirect would leave this
+    // origin-scoped listener unanswered and must not be fetched
+    credentials: 'omit',
+    redirect: 'manual',
     signal
-  }).then(r => r.text()).catch(e => done(null, e));
+  }).then(r => {
+    // the redirect was stopped on purpose; report it instead of timing out
+    if (r.type === 'opaqueredirect') {
+      return reject(Error('redirected'));
+    }
+    return r.text();
+  }).catch(e => done(null, e));
+});
+
+// use in case ip is not resolved by top_frame request
+const xDNS = href => new Promise((resolve, reject) => {
+  let origin;
+  try {
+    origin = new URL(href).origin;
+  }
+  catch (e) {
+    return reject(e);
+  }
+  // concurrent verifies for one origin (e.g. two tabs on the same site)
+  // share a single fetch; separate listeners would resolve each other's
+  // promises and download the page twice
+  if (inflight.has(origin)) {
+    return inflight.get(origin).then(resolve, reject);
+  }
+  const job = xDNSRun(origin, href);
+  inflight.set(origin, job);
+  // clear the slot once the job settled, rejected or not
+  job.catch(() => {}).then(() => inflight.delete(origin));
+  job.then(resolve, reject);
 });
 
 const cache = {};
@@ -244,7 +287,13 @@ chrome.webRequest.onResponseStarted.addListener(({tabId, ip, url}) => {
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 
 chrome.runtime.onMessage.addListener((request, sender) => {
-  const tabId = sender.tab.id;
+  // messages originate from the verify content script and the ip.html iframe,
+  // both of which live in a tab; anything else is not for this handler
+  const tab = sender.tab;
+  if (!tab) {
+    return;
+  }
+  const tabId = tab.id;
   if (request.cmd === 'close-me') {
     chrome.scripting.executeScript({
       target: {
@@ -259,9 +308,11 @@ chrome.runtime.onMessage.addListener((request, sender) => {
     });
   }
   else if (request.cmd === 'verify') {
-    const tabId = sender.tab.id;
+    // there is no tabs permission; sender.tab.url is only populated while
+    // this extension has host permission for the tab, so it can be absent
+    const url = tab.url;
     const entry = cache[tabId];
-    if (entry && entry.ip && stripHash(entry.url) === stripHash(sender.tab.url)) {
+    if (entry && entry.ip && url && stripHash(entry.url) === stripHash(url)) {
       // re-attempt injection with the cached IP; every resolve is URL-checked
       // and idempotent, so this only heals documents that missed their
       // delayed injection (e.g. slow commits) and cannot double-inject
@@ -269,18 +320,28 @@ chrome.runtime.onMessage.addListener((request, sender) => {
         ip: entry.ip
       }, data => resolve(data, entry.url, tabId));
     }
-    else {
+    else if (url) {
       // no usable cache entry; or the main-frame event had no IP (e.g. the
       // page came from a service worker or cache)
-      xDNS(sender.tab.url).then(d => self.perform({
-        ip: d.ip
-      }, data => resolve(data, sender.tab.url, sender.tab.id))).catch(e => console.warn('xDNS failed to get IP address', e));
+      chrome.storage.local.get({
+        'whitelist': '',
+        'blacklist': ''
+      }, prefs => {
+        // resolve() checks the lists only after the IP is known; the xDNS
+        // fetch itself must not run on sites the user opted out of since it
+        // re-downloads the full page
+        if (isAllowed(prefs.whitelist, prefs.blacklist, url)) {
+          xDNS(url).then(d => self.perform({
+            ip: d.ip
+          }, data => resolve(data, url, tabId))).catch(e => console.warn('xDNS failed to get IP address', e));
+        }
+      });
     }
   }
   else if (request.cmd === 'open') {
     chrome.tabs.create({
       url: request.url,
-      index: sender.tab.index + 1
+      index: tab.index + 1
     });
   }
 });
