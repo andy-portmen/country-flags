@@ -181,7 +181,12 @@ const resolve = (data, url, tabId) => {
       args.set('ip', ip);
       args.set('flag', flag);
       args.set('url', current);
-      args.set('error', error);
+      // omit the param entirely when there is nothing to report; setting it
+      // unconditionally coerces undefined into the literal string "undefined",
+      // which ip.html then displays as the link tooltip
+      if (error) {
+        args.set('error', error);
+      }
       const dest = chrome.runtime.getURL('/data/ip/ip.html?' + args.toString());
 
       chrome.scripting.executeScript({
