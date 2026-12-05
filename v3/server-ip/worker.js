@@ -47,48 +47,22 @@ const xDNS = href => new Promise((resolve, reject) => {
 const cache = {};
 chrome.tabs.onRemoved.addListener(tabId => delete cache[tabId]);
 
-// Site filter. Each list has one rule per line: "example.com" covers the
-// domain and its subdomains, "*.example.com" covers subdomains only, "*"
-// matches any characters, and "/regex/flags" is tested against the full URL.
-// Lines starting with "#" are comments.
-const escapeRe = s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
-
-const compileFilter = (() => {
-  let source;
-  let rules = [];
-
-  return list => {
-    if (list === source) {
-      return rules;
-    }
-    source = list;
-    rules = list.split('\n').map(s => s.trim()).filter(s => s && s.startsWith('#') === false)
-      .map(rule => {
-        const m = /^\/(.*)\/([a-z]*)$/.exec(rule);
-        if (m) {
-          try {
-            return {re: new RegExp(m[1], m[2])};
-          }
-          catch (e) {
-            return null;
-          }
-        }
-        return {pattern: rule.replace(/^https?:\/\//, '').split('/')[0].toLowerCase()};
-      }).filter(r => r !== null);
-
-    return rules;
-  };
-})();
-
-const matchHost = (hostname, pattern) => {
-  if (pattern.includes('*')) {
-    return new RegExp('^' + pattern.split('*').map(s => escapeRe(s)).join('.*') + '$').test(hostname);
+// Site filter. Each list is a comma-separated set of host patterns:
+// "example.com" matches that host only and "*.example.com" matches the host
+// and all of its subdomains.
+const hostMatch = (pattern, hostname) => {
+  if (pattern.startsWith('*.')) {
+    const base = pattern.slice(2);
+    return hostname === base || hostname.endsWith('.' + base);
   }
-  return hostname === pattern || hostname.endsWith('.' + pattern);
+  return hostname === pattern;
 };
 
-// the whitelist only restricts once it has at least one rule; the blacklist
-// always excludes and wins when a site matches both lists
+const toPatterns = list => String(list || '').split(',').map(s => s.trim().toLowerCase())
+  .filter(s => s);
+
+// the whitelist only restricts once it has at least one pattern; the blacklist
+// always excludes and wins when a host matches both lists
 const isAllowed = (whitelist, blacklist, url) => {
   let hostname = '';
   try {
@@ -96,14 +70,11 @@ const isAllowed = (whitelist, blacklist, url) => {
   }
   catch (e) {}
 
-  const test = list => compileFilter(list || '')
-    .some(r => r.re ? r.re.test(url) : matchHost(hostname, r.pattern));
-
-  if (test(blacklist)) {
+  if (toPatterns(blacklist).some(pattern => hostMatch(pattern, hostname))) {
     return false;
   }
-  const w = compileFilter(whitelist || '');
-  return w.length === 0 || test(whitelist);
+  const patterns = toPatterns(whitelist);
+  return patterns.length === 0 || patterns.some(pattern => hostMatch(pattern, hostname));
 };
 
 const resolve = (data, url, tabId) => {

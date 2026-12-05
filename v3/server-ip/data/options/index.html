@@ -58,21 +58,21 @@
     <tr>
       <td>Whitelist:</td>
       <td colspan="2">
-        <textarea id="whitelist" rows="4" spellcheck="false" placeholder="example.com&#10;*.github.io"></textarea>
+        <textarea id="whitelist" rows="4" spellcheck="false" placeholder="example.com, *.github.io"></textarea>
       </td>
     </tr>
     <tr>
       <td>Blacklist:</td>
       <td colspan="2">
-        <textarea id="blacklist" rows="4" spellcheck="false" placeholder="bank.com"></textarea>
+        <textarea id="blacklist" rows="4" spellcheck="false" placeholder="bank.com, *.bank.com"></textarea>
       </td>
     </tr>
     <tr>
       <td colspan="3" class="comment">
-        One rule per line: <code>example.com</code> covers the domain and its subdomains,
-        <code>*.example.com</code> covers subdomains only, <code>*</code> matches any characters,
-        and <code>/regex/</code> is tested against the full URL. The whitelist limits the box to the
-        listed sites when non-empty; the blacklist always hides it and takes precedence.
+        Comma-separated list of hosts: <code>example.com</code> matches that host only and
+        <code>*.example.com</code> matches the host and all of its subdomains. The whitelist limits
+        the box to the listed sites when non-empty; the blacklist always hides it and takes
+        precedence.
       </td>
     </tr>
   </table>
