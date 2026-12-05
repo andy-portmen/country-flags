@@ -31,7 +31,14 @@ const xDNS = href => new Promise((resolve, reject) => {
       resolve(d);
     }
   };
-  const init = d => done(d);
+  const init = d => {
+    // only accept requests issued by this extension itself (they carry no
+    // tab id); an XHR from any page always carries that page's tab id, so
+    // requests from other tabs must not resolve this promise
+    if (d.tabId === -1) {
+      done(d);
+    }
+  };
   const id = setTimeout(() => done(null, Error('timeout')), 5000);
   chrome.webRequest.onResponseStarted.addListener(init, {
     urls: [origin + '/*'],
@@ -63,108 +70,144 @@ const isAllowed = (whitelist, blacklist, url) => {
   return patterns.length === 0 || patterns.some(pattern => hostMatch(pattern, hostname));
 };
 
+// URLs equal ignoring the fragment (webRequest URLs carry no fragment while
+// tab URLs may)
+const stripHash = u => {
+  try {
+    const {origin, pathname, search} = new URL(u);
+    return origin + pathname + search;
+  }
+  catch (e) {
+    return u;
+  }
+};
+
 const resolve = (data, url, tabId) => {
-  const {error} = data;
-  let {ip} = data;
-  const dc = data.country || data.registered_country;
-  const flag = (dc ? dc.iso_code : (data.continent ? data.continent.code : ''));
-  chrome.storage.local.get({
-    'padding': 73, // 5 + 16 + 5 + [ip] + 5 + 16 + 5 + 16 + 5
-    'uppercase': true,
-    'bottom': 20,
-    'left': 30,
-    'whitelist': '',
-    'blacklist': ''
-  }, prefs => {
-    if (!isAllowed(prefs.whitelist, prefs.blacklist, url)) {
-      // use the toolbar tooltip to explain why nothing is displayed on this site
-      let hostname = '';
-      try {
-        hostname = (new URL(url)).hostname.toLowerCase();
+  // a slow resolution must not leak into the next document of this tab;
+  // revalidate the tab's current URL before touching anything
+  chrome.tabs.get(tabId, tab => {
+    if (chrome.runtime.lastError || !tab) {
+      return; // the tab is gone
+    }
+    // pendingUrl covers the response-started → commit window so a resolve
+    // for a document that is still loading is not dropped
+    const current = tab.pendingUrl || tab.url;
+    if (!current || stripHash(current) !== stripHash(url)) {
+      return; // stale resolve: the tab has moved on
+    }
+    const expected = stripHash(current);
+    const {error} = data;
+    let {ip} = data;
+    const dc = data.country || data.registered_country;
+    const flag = (dc ? dc.iso_code : (data.continent ? data.continent.code : ''));
+    chrome.storage.local.get({
+      'padding': 73, // 5 + 16 + 5 + [ip] + 5 + 16 + 5 + 16 + 5
+      'uppercase': true,
+      'bottom': 20,
+      'left': 30,
+      'whitelist': '',
+      'blacklist': ''
+    }, prefs => {
+      if (!isAllowed(prefs.whitelist, prefs.blacklist, current)) {
+        // use the toolbar tooltip to explain why nothing is displayed on this site
+        let hostname = '';
+        try {
+          hostname = (new URL(current)).hostname.toLowerCase();
+        }
+        catch (e) {}
+        const blocked = toPatterns(prefs.blacklist).some(pattern => hostMatch(pattern, hostname));
+        chrome.action.setTitle({
+          tabId,
+          title: blocked ? 'Server IP is disabled on this site (blacklist match)' :
+            'Server IP only displays on whitelisted sites and this site is not in the list'
+        });
+        return;
       }
-      catch (e) {}
-      const blocked = toPatterns(prefs.blacklist).some(pattern => hostMatch(pattern, hostname));
-      chrome.action.setTitle({
-        tabId,
-        title: blocked ? 'Server IP is disabled on this site (blacklist match)' :
-          'Server IP only displays on whitelisted sites and this site is not in the list'
-      });
-      return;
-    }
-    if (!ip) {
-      chrome.action.setTitle({tabId, title: 'Server IP: no IP address detected for this site'});
-      return;
-    }
-    chrome.action.setTitle({tabId, title: 'Server IP'});
-    if (prefs['uppercase']) {
-      ip = ip.toUpperCase();
-    }
-    const args = new URLSearchParams();
-    args.set('ip', ip);
-    args.set('flag', flag);
-    args.set('url', url);
-    args.set('error', error);
-    const dest = chrome.runtime.getURL('/data/ip/ip.html?' + args.toString());
+      if (!ip) {
+        chrome.action.setTitle({tabId, title: 'Server IP: no IP address detected for this site'});
+        return;
+      }
+      chrome.action.setTitle({tabId, title: 'Server IP'});
+      if (prefs['uppercase']) {
+        ip = ip.toUpperCase();
+      }
+      const args = new URLSearchParams();
+      args.set('ip', ip);
+      args.set('flag', flag);
+      args.set('url', current);
+      args.set('error', error);
+      const dest = chrome.runtime.getURL('/data/ip/ip.html?' + args.toString());
 
-    chrome.scripting.executeScript({
-      injectImmediately: true,
-      target: {
-        tabId
-      },
-      func: (x, y, width, dest, isFF) => {
-        if (document.querySelector('.server-ip')) {
-          return;
-        }
-        const span = document.createElement('span');
-        span.classList.add('server-ip');
-        span.title = 'Drag the flag and move to change the position';
-        const iframe = document.createElement('iframe');
-        iframe.setAttribute('src', dest);
-        iframe.classList.add('server-ip');
-        iframe.style.bottom = y + 'px';
-        iframe.style.left = x + 'px';
-        iframe.style.width = width + 'px';
-        if (isFF) {
-          span.style.left = iframe.style.left;
-          span.style.bottom = iframe.style.bottom;
-        }
-
-        const move = e => {
-          x = Math.max(0, x + e.movementX);
-          y = Math.max(0, y - e.movementY);
-          iframe.style.left = x + 'px';
+      chrome.scripting.executeScript({
+        injectImmediately: true,
+        target: {
+          tabId
+        },
+        func: (expected, x, y, width, dest, isFF) => {
+          // final revalidation inside the page: a navigation may have
+          // committed between the worker-side check and this injection
+          const e = new URL(expected);
+          if (location.origin + location.pathname + location.search !==
+            e.origin + e.pathname + e.search) {
+            return;
+          }
+          // synchronous single-injection marker; document.querySelector would
+          // miss nodes that are only appended on DOMContentLoaded
+          if (window.__serverIpInjected) {
+            return;
+          }
+          window.__serverIpInjected = true;
+          const span = document.createElement('span');
+          span.classList.add('server-ip');
+          span.title = 'Drag the flag and move to change the position';
+          const iframe = document.createElement('iframe');
+          iframe.setAttribute('src', dest);
+          iframe.classList.add('server-ip');
           iframe.style.bottom = y + 'px';
+          iframe.style.left = x + 'px';
+          iframe.style.width = width + 'px';
           if (isFF) {
             span.style.left = iframe.style.left;
             span.style.bottom = iframe.style.bottom;
           }
-          chrome.storage.local.set({
-            left: x,
-            bottom: y
+
+          const move = ev => {
+            x = Math.max(0, x + ev.movementX);
+            y = Math.max(0, y - ev.movementY);
+            iframe.style.left = x + 'px';
+            iframe.style.bottom = y + 'px';
+            if (isFF) {
+              span.style.left = iframe.style.left;
+              span.style.bottom = iframe.style.bottom;
+            }
+            chrome.storage.local.set({
+              left: x,
+              bottom: y
+            });
+          };
+          const expire = () => {
+            document.removeEventListener('mousemove', move);
+            span.classList.remove('expanded');
+          };
+          span.addEventListener('mouseleave', expire);
+          document.addEventListener('mouseup', expire);
+          span.addEventListener('mousedown', () => {
+            span.classList.add('expanded');
+            document.removeEventListener('mousemove', move);
+            document.addEventListener('mousemove', move);
           });
-        };
-        const expire = () => {
-          document.removeEventListener('mousemove', move);
-          span.classList.remove('expanded');
-        };
-        span.addEventListener('mouseleave', expire);
-        document.addEventListener('mouseup', expire);
-        span.addEventListener('mousedown', () => {
-          span.classList.add('expanded');
-          document.removeEventListener('mousemove', move);
-          document.addEventListener('mousemove', move);
-        });
-        if (document.body) {
-          document.body.append(iframe, span);
-        }
-        else {
-          document.addEventListener('DOMContentLoaded', () => {
+          if (document.body) {
             document.body.append(iframe, span);
-          });
-        }
-      },
-      args: [prefs.left, prefs.bottom, prefs.padding + self.fsize(ip), dest, navigator.userAgent.includes('Firefox')]
-    }, () => chrome.runtime.lastError);
+          }
+          else {
+            document.addEventListener('DOMContentLoaded', () => {
+              document.body.append(iframe, span);
+            });
+          }
+        },
+        args: [expected, prefs.left, prefs.bottom, prefs.padding + self.fsize(ip), dest, navigator.userAgent.includes('Firefox')]
+      }, () => chrome.runtime.lastError);
+    });
   });
 };
 
@@ -215,9 +258,17 @@ chrome.runtime.onMessage.addListener((request, sender) => {
   else if (request.cmd === 'verify') {
     const tabId = sender.tab.id;
     const entry = cache[tabId];
-    // run xDNS when there is no usable cache entry or when the main-frame
-    // event had no IP (e.g. the page came from a service worker or cache)
-    if (!entry || !entry.ip || entry.url !== sender.tab.url) {
+    if (entry && entry.ip && stripHash(entry.url) === stripHash(sender.tab.url)) {
+      // re-attempt injection with the cached IP; every resolve is URL-checked
+      // and idempotent, so this only heals documents that missed their
+      // delayed injection (e.g. slow commits) and cannot double-inject
+      self.perform({
+        ip: entry.ip
+      }, data => resolve(data, entry.url, tabId));
+    }
+    else {
+      // no usable cache entry; or the main-frame event had no IP (e.g. the
+      // page came from a service worker or cache)
       xDNS(sender.tab.url).then(d => self.perform({
         ip: d.ip
       }, data => resolve(data, sender.tab.url, sender.tab.id))).catch(e => console.warn('xDNS failed to get IP address', e));
