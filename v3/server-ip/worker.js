@@ -58,7 +58,7 @@ const hostMatch = (pattern, hostname) => {
   return hostname === pattern;
 };
 
-const toPatterns = list => String(list || '').split(',').map(s => s.trim().toLowerCase())
+const toPatterns = list => String(list || '').split(/[\s,]+/).map(s => s.toLowerCase())
   .filter(s => s);
 
 // the whitelist only restricts once it has at least one pattern; the blacklist

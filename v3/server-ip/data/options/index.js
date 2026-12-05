@@ -12,7 +12,7 @@ const showToast = (text, color = '', delay = 750) => {
 // each list is a comma-separated set of host patterns; "*.example.com" covers
 // the host and all of its subdomains, anything else is matched literally
 const hostRe = /^(?:\*\.)?[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?)*$/;
-const toPatterns = list => list.split(',').map(s => s.trim().toLowerCase()).filter(s => s);
+const toPatterns = list => list.split(/[\s,]+/).map(s => s.toLowerCase()).filter(s => s);
 const invalid = (name, list) => toPatterns(list)
   .filter(pattern => hostRe.test(pattern) === false)
   .map(pattern => `${name}: "${pattern}" is not a valid host name`);
