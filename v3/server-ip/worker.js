@@ -47,6 +47,36 @@ const xDNS = href => new Promise((resolve, reject) => {
 const cache = {};
 chrome.tabs.onRemoved.addListener(tabId => delete cache[tabId]);
 
+// Site filter. Each list is a comma-separated set of host patterns:
+// "example.com" matches that host only and "*.example.com" matches the host
+// and all of its subdomains.
+const hostMatch = (pattern, hostname) => {
+  if (pattern.startsWith('*.')) {
+    const base = pattern.slice(2);
+    return hostname === base || hostname.endsWith('.' + base);
+  }
+  return hostname === pattern;
+};
+
+const toPatterns = list => String(list || '').split(',').map(s => s.trim().toLowerCase())
+  .filter(s => s);
+
+// the whitelist only restricts once it has at least one pattern; the blacklist
+// always excludes and wins when a host matches both lists
+const isAllowed = (whitelist, blacklist, url) => {
+  let hostname = '';
+  try {
+    hostname = (new URL(url)).hostname.toLowerCase();
+  }
+  catch (e) {}
+
+  if (toPatterns(blacklist).some(pattern => hostMatch(pattern, hostname))) {
+    return false;
+  }
+  const patterns = toPatterns(whitelist);
+  return patterns.length === 0 || patterns.some(pattern => hostMatch(pattern, hostname));
+};
+
 const resolve = (data, url, tabId) => {
   const {error} = data;
   let {ip} = data;
@@ -56,8 +86,13 @@ const resolve = (data, url, tabId) => {
     'padding': 73, // 5 + 16 + 5 + [ip] + 5 + 16 + 5 + 16 + 5
     'uppercase': true,
     'bottom': 20,
-    'left': 30
+    'left': 30,
+    'whitelist': '',
+    'blacklist': ''
   }, prefs => {
+    if (!isAllowed(prefs.whitelist, prefs.blacklist, url)) {
+      return;
+    }
     if (prefs['uppercase']) {
       ip = ip.toUpperCase();
     }
