@@ -31,15 +31,13 @@ const invalid = (name, patterns) => {
 };
 
 chrome.storage.local.get({
-  'info': 'https://isc.sans.edu/ipinfo.html?ip=[ip]',
-  'char': 7,
+  'info': 'https://webbrowsertools.com/whois-lookup/?query=[url]',
   'uppercase': true,
   'ip-css': '',
   'whitelist': '',
   'blacklist': ''
 }, prefs => {
   document.getElementById('info').value = prefs.info;
-  document.getElementById('char').value = prefs.char;
   document.getElementById('uppercase').checked = prefs.uppercase;
   document.getElementById('ip-css').value = prefs['ip-css'];
   document.getElementById('whitelist').value = prefs.whitelist;
@@ -80,8 +78,7 @@ document.getElementById('save').addEventListener('click', () => {
   whitelist.value = white;
   blacklist.value = black;
   chrome.storage.local.set({
-    'info': document.getElementById('info').value || 'https://isc.sans.edu/ipinfo.html?ip=[ip]',
-    'char': Math.max(3, Math.min(20, Number(document.getElementById('char').value))),
+    'info': document.getElementById('info').value || 'https://webbrowsertools.com/whois-lookup/?query=[url]',
     'uppercase': document.getElementById('uppercase').checked,
     'ip-css': document.getElementById('ip-css').value,
     'whitelist': white,

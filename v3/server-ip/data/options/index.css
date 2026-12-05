@@ -96,15 +96,13 @@ textarea {
   min-block-size: 4lh;
   max-block-size: 16lh;
 }
-/* the char-length input sizes itself to its value; the minimum keeps it
-   clickable when empty and the maximum stops spinner-driven growth */
-#char {
-  field-sizing: content;
-  min-inline-size: 4ch;
-  max-inline-size: 6ch;
-}
 .comment {
   background-color: rgba(0, 0, 0, 0.05);
   padding: 5px;
   font-size: 90%;
+}
+/* keep the example list inside the comment box compact */
+.comment ul {
+  margin: 0;
+  padding-inline-start: 20px;
 }
