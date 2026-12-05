@@ -9,19 +9,22 @@ const showToast = (text, color = '', delay = 750) => {
   tid = window.setTimeout(() => toast.textContent = '', delay);
 };
 
-// non-ASCII (IDN) entries are converted to punycode, the form URL.hostname
-// reports so that the worker can match them; port and path are dropped by the
-// parser. What cannot be converted stays as-is and is reported as invalid.
+// both branches run the same URL parse so ASCII and IDN input behave alike;
+// a pasted scheme is stripped first, otherwise "http://münchen.de" would
+// parse as host "http" and silently replace the intended entry. The parser
+// converts non-ASCII (IDN) entries to punycode, the form URL.hostname
+// reports so that the worker can match them; port, path and userinfo are
+// dropped. What cannot be converted stays as-is and is reported as invalid.
 // URL.hostname preserves trailing dots ("example.com.") which the worker's
 // filter could never match, so they are stripped on both branches
 const toASCII = pattern => {
   const trim = s => s.replace(/\.+$/g, '');
-  if (/^[\x00-\x7f]*$/.test(pattern)) {
-    return trim(pattern);
-  }
-  const wildcard = pattern.startsWith('*.');
+  const bare = pattern.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
+  const wildcard = bare.startsWith('*.');
   try {
-    const host = new URL('http://' + (wildcard ? pattern.slice(2) : pattern)).hostname;
+    // an empty authority (e.g. "http://:8080") is a parse failure for the
+    // special http scheme, so hostname is always non-empty here
+    const host = new URL('http://' + (wildcard ? bare.slice(2) : bare)).hostname;
     return trim(wildcard ? '*.' + host : host);
   }
   catch (e) {
@@ -70,23 +73,28 @@ document.getElementById('save').addEventListener('click', () => {
   whitelist.style.borderColor = whiteErrors.length ? 'red' : '';
   blacklist.style.borderColor = blackErrors.length ? 'red' : '';
 
-  if (whiteErrors.length || blackErrors.length) {
-    showToast(whiteErrors.concat(blackErrors).join(' | '), 'red', 4000);
-    return;
-  }
-
-  const white = whitePatterns.join(', ');
-  const black = blackPatterns.join(', ');
-  // display the stored (punycode) form
-  whitelist.value = white;
-  blacklist.value = black;
+  // the scalar prefs are independent of the lists and stay saved even when a
+  // list entry is invalid; only the lists themselves are held back
   chrome.storage.local.set({
     'info': document.getElementById('info').value || 'https://webbrowsertools.com/whois-lookup/?query=[url]',
     'uppercase': document.getElementById('uppercase').checked,
-    'ip-css': document.getElementById('ip-css').value,
-    'whitelist': white,
-    'blacklist': black
-  }, () => showToast('Options Saved!'));
+    'ip-css': document.getElementById('ip-css').value
+  }, () => {
+    if (whiteErrors.length || blackErrors.length) {
+      showToast(whiteErrors.concat(blackErrors).join(' | '), 'red', 4000);
+      return;
+    }
+
+    const white = whitePatterns.join(', ');
+    const black = blackPatterns.join(', ');
+    // display the stored (punycode) form
+    whitelist.value = white;
+    blacklist.value = black;
+    chrome.storage.local.set({
+      'whitelist': white,
+      'blacklist': black
+    }, () => showToast('Options Saved!'));
+  });
 });
 
 // reset
