@@ -169,10 +169,15 @@ const resolve = (data, url, tabId) => {
 };
 
 chrome.webRequest.onResponseStarted.addListener(({tabId, ip, url}) => {
-  cache[tabId] = url;
   if (tabId < 0) {
     return;
   }
+  // keep the IP alongside the URL so the verify handler can tell apart an
+  // unresolved main-frame load from an already-resolved one
+  cache[tabId] = {
+    url,
+    ip
+  };
   if (ip) {
     setTimeout(() => self.perform({
       ip
@@ -209,7 +214,10 @@ chrome.runtime.onMessage.addListener((request, sender) => {
   }
   else if (request.cmd === 'verify') {
     const tabId = sender.tab.id;
-    if (cache[tabId] !== sender.tab.url) {
+    const entry = cache[tabId];
+    // run xDNS when there is no usable cache entry or when the main-frame
+    // event had no IP (e.g. the page came from a service worker or cache)
+    if (!entry || !entry.ip || entry.url !== sender.tab.url) {
       xDNS(sender.tab.url).then(d => self.perform({
         ip: d.ip
       }, data => resolve(data, sender.tab.url, sender.tab.id))).catch(e => console.warn('xDNS failed to get IP address', e));
