@@ -50,6 +50,8 @@ document.addEventListener('click', e => {
     });
   }
   else if (cmd) {
-    chrome.runtime.sendMessage({cmd});
+    // consume lastError: an orphaned iframe (extension reloaded) must not
+    // surface an unhandled promise rejection
+    chrome.runtime.sendMessage({cmd}, () => chrome.runtime.lastError);
   }
 });

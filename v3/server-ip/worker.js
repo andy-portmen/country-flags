@@ -360,12 +360,6 @@ chrome.runtime.onMessage.addListener((request, sender) => {
       });
     }
   }
-  else if (request.cmd === 'open') {
-    chrome.tabs.create({
-      url: request.url,
-      index: tab.index + 1
-    });
-  }
 });
 
 /* FAQs & Feedback */
