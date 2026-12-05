@@ -1,0 +1,110 @@
+body {
+  font-size: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto San"s, sans-serif;
+  background-color: #fff;
+  color: #4d5156;
+  width: min(100% - 2rem, 70rem);
+  margin-inline: auto;
+}
+select,
+button,
+input[type=submit],
+input[type=button] {
+  color: #444;
+  background-image: linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237) 38%, rgb(222, 222, 222));
+  box-shadow: rgba(0, 0, 0, 0.08) 0 1px 0, rgba(255, 255, 255, 0.75) 0 1px 2px inset;
+  text-shadow: rgb(240, 240, 240) 0 1px 0;
+  padding: 5px;
+}
+select,
+button,
+textarea,
+input {
+  border: solid 1px rgba(0, 0, 0, 0.25);
+}
+input[type=button]:disabled {
+  opacity: 0.5;
+}
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  display: block;
+}
+textarea,
+input[type=text],
+input[type=number] {
+  padding: 5px;
+  outline: none;
+}
+textarea:focus,
+input[type=text]:focus,
+input[type=number]:focus {
+  background-color: #e5f8ff;
+}
+a,
+a:visited {
+  color: #07c;
+}
+h2 {
+  color: #fff;
+  background-color: #c75c5c;
+  text-align: center;
+  font-size: 1.5em;
+  padding: 20px;
+  margin: 20px 0;
+  font-weight: normal;
+}
+.grid {
+  display: grid;
+  grid-template-columns: min-content 1fr;
+  gap: 10px 1rem;
+  align-items: safe center;
+}
+.grid > label {
+  grid-column: 1;
+  white-space: nowrap;
+}
+.grid > .controls {
+  grid-column: 2;
+  justify-self: end;
+  min-width: 0;
+}
+.grid > .comment {
+  grid-column: 1 / -1;
+}
+/* checkbox row: description on the left, the editable on the right edge */
+.grid > .checkbox {
+  grid-column: 2;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+textarea,
+input[type=text] {
+  width: 100%;
+  box-sizing: border-box;
+}
+/* the server URL is single-line: scroll while editing, show an ellipsis otherwise */
+input[type=text] {
+  text-overflow: ellipsis;
+}
+/* all textareas auto-grow with their content (wrapped lines included); without
+   field-sizing support they degrade to a fixed 4-line box with a scrollbar */
+textarea {
+  field-sizing: content;
+  min-block-size: 4lh;
+  max-block-size: 16lh;
+}
+/* the char-length input sizes itself to its value; the minimum keeps it
+   clickable when empty and the maximum stops spinner-driven growth */
+#char {
+  field-sizing: content;
+  min-inline-size: 4ch;
+  max-inline-size: 6ch;
+}
+.comment {
+  background-color: rgba(0, 0, 0, 0.05);
+  padding: 5px;
+  font-size: 90%;
+}

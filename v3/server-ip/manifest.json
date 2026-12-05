@@ -40,7 +40,8 @@
     "js": ["data/verify.js"]
   }],
   "options_ui": {
-    "page": "data/options/index.html"
+    "page": "data/options/index.html",
+    "open_in_tab": true
   },
   "web_accessible_resources": [{
     "resources": ["data/ip/*"],

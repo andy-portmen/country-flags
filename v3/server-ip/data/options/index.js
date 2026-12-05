@@ -46,6 +46,18 @@ chrome.storage.local.get({
   document.getElementById('blacklist').value = prefs.blacklist;
 });
 
+// the lists are comma-separated so they must not contain new lines; typed
+// Enters are blocked and pasted line breaks are collapsed to spaces
+for (const id of ['whitelist', 'blacklist']) {
+  const box = document.getElementById(id);
+  box.addEventListener('keydown', e => e.key === 'Enter' && e.preventDefault());
+  box.addEventListener('input', () => {
+    if (/[\r\n]/.test(box.value)) {
+      box.value = box.value.replace(/[\r\n]+/g, ' ');
+    }
+  });
+}
+
 document.getElementById('save').addEventListener('click', () => {
   const whitelist = document.getElementById('whitelist');
   const blacklist = document.getElementById('blacklist');
