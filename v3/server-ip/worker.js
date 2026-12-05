@@ -212,6 +212,16 @@ const resolve = (data, url, tabId) => {
           const iframe = document.createElement('iframe');
           iframe.setAttribute('src', dest);
           iframe.dataset.serverIp = '';
+          // keep the panel inside the viewport: the stored position can be
+          // stale (the window was resized) or off-screen (parked there by an
+          // older build that only clamped at 0); the iframe is 24px tall
+          // (data/ip.css) and `width` px wide
+          const clamp = () => {
+            const doc = document.documentElement;
+            x = Math.max(0, Math.min(x, doc.clientWidth - width));
+            y = Math.max(0, Math.min(y, doc.clientHeight - 24));
+          };
+          clamp();
           iframe.style.bottom = y + 'px';
           iframe.style.left = x + 'px';
           iframe.style.width = width + 'px';
@@ -221,26 +231,36 @@ const resolve = (data, url, tabId) => {
           }
 
           const move = ev => {
-            x = Math.max(0, x + ev.movementX);
-            y = Math.max(0, y - ev.movementY);
+            x += ev.movementX;
+            y -= ev.movementY;
+            clamp();
             iframe.style.left = x + 'px';
             iframe.style.bottom = y + 'px';
             if (isFF) {
               span.style.left = iframe.style.left;
               span.style.bottom = iframe.style.bottom;
             }
-            chrome.storage.local.set({
-              left: x,
-              bottom: y
-            });
           };
+          let dragging = false;
           const expire = () => {
             document.removeEventListener('mousemove', move);
             span.classList.remove('expanded');
+            // persist the settled position once per drag; a write per
+            // mousemove is useless until the drag ends. The callback
+            // consumes lastError so a failed write (e.g. an invalidated
+            // context) does not surface as an unhandled rejection
+            if (dragging) {
+              dragging = false;
+              chrome.storage.local.set({
+                left: x,
+                bottom: y
+              }, () => chrome.runtime.lastError);
+            }
           };
           span.addEventListener('mouseleave', expire);
           document.addEventListener('mouseup', expire);
           span.addEventListener('mousedown', () => {
+            dragging = true;
             span.classList.add('expanded');
             document.removeEventListener('mousemove', move);
             document.addEventListener('mousemove', move);
