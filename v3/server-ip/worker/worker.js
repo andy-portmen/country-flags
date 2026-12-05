@@ -85,10 +85,11 @@
         c(Object.assign(obj, data));
       }
       catch (e) {
-        c({
-          tabId: data.tabId,
+        // keep the request data (notably the detected ip) so resolve() can
+        // still display it instead of reporting that no IP was detected
+        c(Object.assign({
           error: e.message
-        });
+        }, data));
       }
     }
     else if (failed) {
