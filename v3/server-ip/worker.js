@@ -1,4 +1,4 @@
-'use strict';
+/* global toPatterns, hostMatch*/
 
 if (typeof importScripts !== 'undefined') {
   self.importScripts('worker/require.js', 'worker/vendor/jgeoip.js', 'worker/worker.js');
@@ -77,8 +77,25 @@ const resolve = (data, url, tabId) => {
     'blacklist': ''
   }, prefs => {
     if (!isAllowed(prefs.whitelist, prefs.blacklist, url)) {
+      // use the toolbar tooltip to explain why nothing is displayed on this site
+      let hostname = '';
+      try {
+        hostname = (new URL(url)).hostname.toLowerCase();
+      }
+      catch (e) {}
+      const blocked = toPatterns(prefs.blacklist).some(pattern => hostMatch(pattern, hostname));
+      chrome.action.setTitle({
+        tabId,
+        title: blocked ? 'Server IP is disabled on this site (blacklist match)' :
+          'Server IP only displays on whitelisted sites and this site is not in the list'
+      });
       return;
     }
+    if (!ip) {
+      chrome.action.setTitle({tabId, title: 'Server IP: no IP address detected for this site'});
+      return;
+    }
+    chrome.action.setTitle({tabId, title: 'Server IP'});
     if (prefs['uppercase']) {
       ip = ip.toUpperCase();
     }
@@ -153,10 +170,17 @@ const resolve = (data, url, tabId) => {
 
 chrome.webRequest.onResponseStarted.addListener(({tabId, ip, url}) => {
   cache[tabId] = url;
+  if (tabId < 0) {
+    return;
+  }
   if (ip) {
     setTimeout(() => self.perform({
       ip
     }, data => resolve(data, url, tabId)), 500);
+  }
+  else {
+    // no IP on this request; resolve() reports it on the toolbar tooltip
+    resolve({}, url, tabId);
   }
 }, {
   urls: ['*://*/*'],
@@ -164,6 +188,9 @@ chrome.webRequest.onResponseStarted.addListener(({tabId, ip, url}) => {
 }, [
   'responseHeaders' // to prevent "No tab with id" error
 ]);
+
+/* clicking the toolbar button opens the options page to adjust the lists */
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 
 chrome.runtime.onMessage.addListener((request, sender) => {
   const tabId = sender.tab.id;

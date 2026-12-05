@@ -23,6 +23,7 @@
       "worker.js"
     ]
   },
+  "action": {},
   "homepage_url": "https://webextension.org/listing/country-flags.html?from=server-ip",
   "icons": {
     "16": "data/icons/16.png",
