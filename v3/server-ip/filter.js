@@ -15,3 +15,15 @@ const hostMatch = (pattern, hostname) => {
   }
   return hostname === pattern;
 };
+
+// URL.hostname keeps trailing dots ("example.com.") which would never match a
+// list entry, so the worker compares hostnames through this helper; `\.+$`
+// covers pathological inputs like "example.com.." that URL also preserves
+const urlHostname = url => {
+  try {
+    return (new URL(url)).hostname.toLowerCase().replace(/\.+$/g, '');
+  }
+  catch (e) {
+    return '';
+  }
+};

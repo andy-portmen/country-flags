@@ -1,4 +1,4 @@
-/* global toPatterns, hostMatch*/
+/* global toPatterns, hostMatch, urlHostname*/
 
 if (typeof importScripts !== 'undefined') {
   self.importScripts('worker/require.js', 'worker/vendor/jgeoip.js', 'worker/worker.js');
@@ -100,11 +100,7 @@ chrome.tabs.onRemoved.addListener(tabId => delete cache[tabId]);
 // the whitelist only restricts once it has at least one pattern; the blacklist
 // always excludes and wins when a host matches both lists
 const isAllowed = (whitelist, blacklist, url) => {
-  let hostname = '';
-  try {
-    hostname = (new URL(url)).hostname.toLowerCase();
-  }
-  catch (e) {}
+  const hostname = urlHostname(url);
 
   if (toPatterns(blacklist).some(pattern => hostMatch(pattern, hostname))) {
     return false;
@@ -156,12 +152,8 @@ const resolve = (data, url, tabId) => {
     }, prefs => {
       if (!isAllowed(prefs.whitelist, prefs.blacklist, current)) {
         // use the toolbar tooltip to explain why nothing is displayed on this site
-        let hostname = '';
-        try {
-          hostname = (new URL(current)).hostname.toLowerCase();
-        }
-        catch (e) {}
-        const blocked = toPatterns(prefs.blacklist).some(pattern => hostMatch(pattern, hostname));
+        const blocked = toPatterns(prefs.blacklist).some(pattern =>
+          hostMatch(pattern, urlHostname(current)));
         chrome.action.setTitle({
           tabId,
           title: blocked ? 'Server IP is disabled on this site (blacklist match)' :

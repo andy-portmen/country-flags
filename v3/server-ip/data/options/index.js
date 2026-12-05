@@ -11,15 +11,18 @@ const showToast = (text, color = '', delay = 750) => {
 
 // non-ASCII (IDN) entries are converted to punycode, the form URL.hostname
 // reports so that the worker can match them; port and path are dropped by the
-// parser. What cannot be converted stays as-is and is reported as invalid
+// parser. What cannot be converted stays as-is and is reported as invalid.
+// URL.hostname preserves trailing dots ("example.com.") which the worker's
+// filter could never match, so they are stripped on both branches
 const toASCII = pattern => {
+  const trim = s => s.replace(/\.+$/g, '');
   if (/^[\x00-\x7f]*$/.test(pattern)) {
-    return pattern;
+    return trim(pattern);
   }
   const wildcard = pattern.startsWith('*.');
   try {
     const host = new URL('http://' + (wildcard ? pattern.slice(2) : pattern)).hostname;
-    return (wildcard ? '*.' + host : host);
+    return trim(wildcard ? '*.' + host : host);
   }
   catch (e) {
     return pattern;
