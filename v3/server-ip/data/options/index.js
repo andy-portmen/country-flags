@@ -25,9 +25,10 @@ const toASCII = pattern => {
     return pattern;
   }
 };
-const invalid = (name, patterns) => patterns
-  .filter(pattern => hostRe.test(pattern) === false)
-  .map(pattern => `${name}: "${pattern}" is not a valid host name`);
+const invalid = (name, patterns) => {
+  const bad = [...new Set(patterns.filter(pattern => hostRe.test(pattern) === false))];
+  return bad.length === 0 ? [] : [`${name}: ${bad.map(pattern => `"${pattern}"`).join(', ')} ${bad.length === 1 ? 'is not a valid host name' : 'are not valid host names'}`];
+};
 
 chrome.storage.local.get({
   'info': 'https://isc.sans.edu/ipinfo.html?ip=[ip]',
