@@ -21,7 +21,15 @@ chrome.storage.local.get({
 });
 
 if (flag) {
-  document.querySelector('img').src = './flags/' + flag + '.png';
+  const img = document.querySelector('img');
+  // a flag code the local bundle does not have an image for (territories the
+  // flag pack predates, codes added to newer GeoIP databases) must not render
+  // as a broken image; fall back to the error icon instead
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = './error.png';
+  };
+  img.src = './flags/' + flag + '.png';
 }
 else {
   const error = args.get('error');

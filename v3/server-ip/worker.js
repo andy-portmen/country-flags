@@ -99,7 +99,10 @@ const resolve = (data, url, tabId) => {
     const {error} = data;
     let {ip} = data;
     const dc = data.country || data.registered_country;
-    const flag = (dc ? dc.iso_code : (data.continent ? data.continent.code : ''));
+    // no flag for continent-only lookups: there is no per-continent flag
+    // image (e.g. OC for Oceania) in the flag bundle, and an empty flag
+    // makes ip.html show the error icon instead of a broken image
+    const flag = dc ? dc.iso_code : '';
     chrome.storage.local.get({
       'padding': 73, // 5 + 16 + 5 + [ip] + 5 + 16 + 5 + 16 + 5
       'uppercase': true,
