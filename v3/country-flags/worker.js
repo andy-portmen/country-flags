@@ -295,10 +295,15 @@ const onResponseStarted = async d => {
 
 const observe = () => chrome.storage.local.get({
   'observer-types': ['main_frame']
-}, prefs => chrome.webRequest.onResponseStarted.addListener(onResponseStarted, {
-  urls: ['*://*/*'],
-  types: prefs['observer-types']
-}));
+}, prefs => {
+  // addListener is additive, so drop previous registrations of this callback
+  // before applying the new filter; removeListener is a no-op when none exists
+  chrome.webRequest.onResponseStarted.removeListener(onResponseStarted);
+  chrome.webRequest.onResponseStarted.addListener(onResponseStarted, {
+    urls: ['*://*/*'],
+    types: prefs['observer-types']
+  });
+});
 observe();
 chrome.storage.onChanged.addListener(ps => {
   if (ps['observer-types']) {
