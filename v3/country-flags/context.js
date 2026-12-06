@@ -87,6 +87,53 @@ const contexts = (() => {
     return chain;
   };
 })();
+/* Users who saved the options page at least once keep every service URL in
+   storage.local, so updated defaults in services.js never reach them. Stored
+   values that still match a retired default exactly are dropped (dead
+   services) or rewritten (redirected ones); anything the user customized no
+   longer matches and stays untouched. The run is idempotent, so repeating it
+   on every install/update is safe. */
+const retireDefaults = async () => {
+  const retired = new Map([
+    // dead services: remove the stored URL and its menu-item flag
+    ['alexa', null],
+    ['googlecache', null],
+    ['http-headers', null],
+    // ipaddressguide rejects IPv6 values ("Invalid host."); the stored
+    // templates posted the tab IP and are switched to the hostname, which
+    // their server resolves to an IPv4 itself
+    ['trace-route', 'post:[["host", "[ip]"]]@https://www.ipaddressguide.com/traceroute'],
+    ['ping', 'post:[["host", "[ip]"]]@https://www.ipaddressguide.com/ping'],
+    // relocated services: rewrite the stored default to the new target
+    ['netcraft', 'http://toolbar.netcraft.com/site_report?url=[host]'],
+    ['webaim', 'http://wave.webaim.org/report#/[url]'],
+    // DNS-level dead default of the action-click "ip" lookup
+    ['ip', 'http://www.tcpiputils.com/browse/ip-address/[ip]']
+  ]);
+  const stored = await chrome.storage.local.get([...retired.keys()]);
+  const drop = [];
+  const rewrite = {};
+  for (const [key, old] of retired) {
+    const value = stored[key];
+    if (typeof value !== 'string') {
+      // never persisted; the updated default already applies
+      continue;
+    }
+    if (old === null) {
+      drop.push(key, key + '-menuitem');
+    }
+    else if (value === old) {
+      rewrite[key] = services.urls[key];
+    }
+  }
+  if (drop.length) {
+    chrome.storage.local.remove(drop);
+  }
+  if (Object.keys(rewrite).length) {
+    chrome.storage.local.set(rewrite);
+  }
+};
+
 {
   const once = () => {
     if (once.done) {
@@ -95,7 +142,10 @@ const contexts = (() => {
     once.done = true;
     contexts();
   };
-  chrome.runtime.onInstalled.addListener(once);
+  chrome.runtime.onInstalled.addListener(() => {
+    retireDefaults().catch(e => console.warn('retireDefaults', e));
+    once();
+  });
   chrome.runtime.onStartup.addListener(once);
 }
 
@@ -107,8 +157,32 @@ chrome.runtime.onMessage.addListener(request => {
 
 const replace = (url, tab, obj) => {
   if (url.startsWith('post:')) {
-    const [data, s] = url.replace('post:', '').split('@');
-    url = 'data/post/index.html?href=' + encodeURIComponent(s) + '&data=' + encodeURIComponent(data);
+    // template shape: post:<json-data>@<href>; the href is anchored to the
+    // end of the string, so regex backtracking picks the separator that
+    // leaves an http(s) target behind and literal "@" characters inside the
+    // data or the URL can no longer truncate either part
+    const m = /^post:(.*)@(https?:\/\/\S+)$/.exec(url);
+    if (m === null) {
+      throw Error('malformed post template');
+    }
+    const [, data, href] = m;
+    // placeholders are still raw here, so the data must be well-formed JSON
+    // shaped like [["name", "value"], ...]; values that reach the form are
+    // limited to encoded placeholders ([ip], [enurl], ...)
+    let fields;
+    try {
+      fields = JSON.parse(data);
+    }
+    catch (e) {
+      throw Error('malformed post data');
+    }
+    if (!Array.isArray(fields) || fields.some(field =>
+      !Array.isArray(field) || field.length !== 2 ||
+      typeof field[0] !== 'string' || typeof field[1] !== 'string'
+    )) {
+      throw Error('malformed post data');
+    }
+    url = 'data/post/index.html?href=' + encodeURIComponent(href) + '&data=' + encodeURIComponent(data);
   }
 
   // replacer functions keep page-supplied values with "$&", "$'", "$`", "$$"
@@ -213,7 +287,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 chrome.action.onClicked.addListener(async tab => {
   const prefs = await chrome.storage.local.get({
     'page-action-type': 'host',
-    'ip': 'http://www.tcpiputils.com/browse/ip-address/[ip]',
+    'ip': services.urls.ip,
     'host': 'https://webbrowsertools.com/whois-lookup?query=[host]'
   });
   try {

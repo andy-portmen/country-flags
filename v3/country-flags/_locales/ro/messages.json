@@ -41,9 +41,7 @@
     "bgErr4": {
         "message": "Nu se poate găsi adresa IP pentru această filă. Reîmprospătarea ar putea ajuta!"
     },
-    "bgHeaders": {
-        "message": "Anteturi HTTP: Listează toate anteturile HTTP de răspuns"
-    },
+
     "bgHost": {
         "message": "Gazdă"
     },
@@ -57,7 +55,7 @@
         "message": "Adresa IP a fost copiată în clipboard"
     },
     "bgPing": {
-        "message": "Ping: Testează accesibilitatea adresei IP"
+        "message": "Ping: Testează accesibilitatea acestui site"
     },
     "bgSSL": {
         "message": "Verificare SSL: Verifică certificatul SSL"
@@ -71,9 +69,7 @@
     "bgWHOIS": {
         "message": "Căutare Whois: Caută înregistrarea și delegarea numelui de domeniu"
     },
-    "bgAlexa": {
-        "message": "Alexa: Analizează traficul web, generează statistici și analize"
-    },
+
     "bgWOT": {
         "message": "Fișe WOT: Evaluează reputația saitului"
     },
@@ -86,9 +82,7 @@
     "bgGoogletranslate": {
         "message": "Google Translate: Traduce instantaneu pagina web"
     },
-    "bgGooglecache": {
-        "message": "Google Cache: Afișează conținutul paginii din memoria cache de la Google"
-    },
+
     "bgWikipediadomain": {
         "message": "Wikipedia: Caută informații despre domeniu"
     },
@@ -161,12 +155,8 @@
     "optionsWHOIS": {
         "message": "Căutare Whois"
     },
-    "optionsHeaders": {
-        "message": "Anteturi HTTP"
-    },
-    "optionsAlexa": {
-        "message": "Alexa"
-    },
+
+
     "optionsWOT": {
         "message": "Fișe WOT"
     },
@@ -179,9 +169,7 @@
     "optionsGoogletranslate": {
         "message": "Google Translate"
     },
-    "optionsGooglecache": {
-        "message": "Google Cache"
-    },
+
     "optionsWikipediadomain": {
         "message": "Wikipedia: Domeniu"
     },

@@ -47,9 +47,7 @@
     "bgErr4": {
         "message": "找不到此分頁的 IP 地址。重新整理可能會有用！"
     },
-    "bgHeaders": {
-        "message": "HTTP 標頭：列出所有回應的 HTTP 標頭"
-    },
+
     "bgHost": {
         "message": "主機"
     },
@@ -69,7 +67,7 @@
         "message": "Whois 詳細資訊已儲存至剪貼簿"
     },
     "bgPing": {
-        "message": "Ping：測試此 IP 位置的可及性"
+        "message": "Ping：測試此網站的可及性"
     },
     "bgSSL": {
         "message": "SSL 檢查器：檢查 SSL 憑證"
@@ -83,9 +81,7 @@
     "bgWHOIS": {
         "message": "Whois 查詢：尋找域名註冊與授權"
     },
-    "bgAlexa": {
-        "message": "Alexa：網站流量、統計資訊與分析"
-    },
+
     "bgWOT": {
         "message": "WOT Scorecard：網站聲譽評分"
     },
@@ -98,9 +94,7 @@
     "bgGoogletranslate": {
         "message": "Google 翻譯：立即翻譯單字、片語與網頁的免費服務"
     },
-    "bgGooglecache": {
-        "message": "Google 頁庫存檔：任何網站的 Google 快取頁面"
-    },
+
     "bgWikipediadomain": {
         "message": "維基百科：域名搜尋"
     },
@@ -206,12 +200,8 @@
     "optionsWHOIS": {
         "message": "Whois Lookup"
     },
-    "optionsHeaders": {
-        "message": "HTTP 標頭"
-    },
-    "optionsAlexa": {
-        "message": "Alexa"
-    },
+
+
     "optionsWOT": {
         "message": "WOT Scorecard"
     },
@@ -224,9 +214,7 @@
     "optionsGoogletranslate": {
         "message": "Google 翻譯"
     },
-    "optionsGooglecache": {
-        "message": "Google 頁庫存檔"
-    },
+
     "optionsWikipediadomain": {
         "message": "維基百科：網域"
     },

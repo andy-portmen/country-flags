@@ -6,22 +6,31 @@ services.urls = {
   'ip': 'https://dnslytics.com/ip/[ip]',
   'host': 'https://webbrowsertools.com/whois-lookup?query=[host]',
   'ssl-checker': 'https://www.sslshopper.com/ssl-checker.html#hostname=[host]',
-  'trace-route': 'post:[["host", "[ip]"]]@https://www.ipaddressguide.com/traceroute',
-  'ping': 'post:[["host", "[ip]"]]@https://www.ipaddressguide.com/ping',
+  // the ipaddressguide tools are IPv4-only server-side and reject IPv6
+  // values with "Invalid host."; the hostname is posted instead, so their
+  // server resolves an A record itself
+  'trace-route': 'post:[["host", "[host]"]]@https://www.ipaddressguide.com/traceroute',
+  'ping': 'post:[["host", "[host]"]]@https://www.ipaddressguide.com/ping',
+  // TinyURL's legacy unauthenticated endpoint family is officially
+  // deprecated (interstitial preview on created links, no fixed EOL);
+  // create.php still works in a browser
+  // https://tinyurl.com/blog/retiring-our-old-api-endpoint
   'tinyurl': 'https://tinyurl.com/create.php?url=[enurl]',
   'dns-lookup': 'https://mxtoolbox.com/SuperTool.aspx?action=a%3a[host]&run=toolpage',
   'whois-lookup': 'https://webbrowsertools.com/whois-lookup?query=[host]',
-  'http-headers': 'post:[["url", "[enurl]"]]@https://www.stepforth.com/resources/server-header-checker-tool/',
-  'alexa': 'https://alexa.com/siteinfo/[host]',
+  // 'alexa' and 'http-headers' (Stepforth) were removed: alexa.com/siteinfo
+  // redirects to Amazon's generic Alexa page since the 2022 shutdown, and
+  // Stepforth's server-header-checker-tool page is gone (404)
   'wot': 'https://www.mywot.com/scorecard/[host]',
   'virustotal': 'https://www.virustotal.com/#/domain/[host]',
   'isitdownrightnow': 'https://www.isitdownrightnow.com/[host].html',
   'googletranslate': 'https://translate.google.com/translate?tl=[lang]&u=[enurl]',
-  'googlecache': 'https://webcache.googleusercontent.com/search?q=cache:[enurl]',
+  // 'googlecache' was removed: Google shut down cached-page serving and the
+  // "cache:" operator (2024); web.archive.org (the 'archive' service) covers it
   'wikipediadomain': 'https://en.wikipedia.org/wiki/Special:Search?search=[host]&go=Go&variant=en-us',
   'intodns': 'https://intodns.com/[host]',
-  'netcraft': 'http://toolbar.netcraft.com/site_report?url=[host]',
-  'webaim': 'http://wave.webaim.org/report#/[url]',
+  'netcraft': 'https://sitereport.netcraft.com/?url=[host]',
+  'webaim': 'https://wave.webaim.org/report#/[url]',
   'nuvalidator': 'https://validator.w3.org/nu/?doc=[enurl]',
   'css-validator': 'https://jigsaw.w3.org/css-validator/validator?uri=[curl]',
   'w3c-validator': 'https://validator.w3.org/check?uri=[curl]',
@@ -48,14 +57,11 @@ services.dictionary = {
   'tinyurl': 'bgTinyURL',
   'dns-lookup': 'bgDNS',
   'whois-lookup': 'bgWHOIS',
-  'http-headers': 'bgHeaders',
   'copy-ip': 'bgCopy',
-  'alexa': 'bgAlexa',
   'wot': 'bgWOT',
   'virustotal': 'bgVirustotal',
   'isitdownrightnow': 'bgIsitdownrightnow',
   'googletranslate': 'bgGoogletranslate',
-  'googlecache': 'bgGooglecache',
   'wikipediadomain': 'bgWikipediadomain',
   'intodns': 'bgIntodns',
   'netcraft': 'bgNetcraft',

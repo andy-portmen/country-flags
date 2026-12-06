@@ -2,9 +2,7 @@
    "appDesc": {
       "message": "显示网站服务器位置的国旗、Whois 和地理信息"
    },
-   "bgAlexa": {
-      "message": "Alexa：网站流量、统计和分析"
-   },
+
    "bgArchive": {
       "message": "互联网档案馆：自由的万能的访问存档网页"
    },
@@ -59,15 +57,11 @@
    "bgGoogle": {
       "message": "使用 Google 搜索此域名"
    },
-   "bgGooglecache": {
-      "message": "Google 网页快照: 使用 Google 网页快照查看网站的快照"
-   },
+
    "bgGoogletranslate": {
       "message": "Google 翻译: 免费的翻译服务"
    },
-   "bgHeaders": {
-      "message": "HTTP 响应头：列出所有的响应HTTP头"
-   },
+
    "bgHost": {
       "message": "主机名称"
    },
@@ -99,7 +93,7 @@
       "message": "其他服务"
    },
    "bgPing": {
-      "message": "Ping：测试此IP地址的可达性"
+      "message": "Ping：测试此网站的可达性"
    },
    "bgResolveMethod": {
       "message": "解析方式"
@@ -884,9 +878,7 @@
    "country_private": {
       "message": "私有IP地址"
    },
-   "optionsAlexa": {
-      "message": "Alexa"
-   },
+
    "optionsArchive": {
       "message": "互联网档案馆"
    },
@@ -911,15 +903,11 @@
    "optionsGoogle": {
       "message": "Google"
    },
-   "optionsGooglecache": {
-      "message": "Google 快照"
-   },
+
    "optionsGoogletranslate": {
       "message": "Google 翻译"
    },
-   "optionsHeaders": {
-      "message": "HTTP 响应头"
-   },
+
    "optionsHost": {
       "message": "Host实用工具"
    },

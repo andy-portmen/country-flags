@@ -47,9 +47,7 @@
     "bgErr4": {
         "message": "Cannot find IP address for this tab. Refresh may help!"
     },
-    "bgHeaders": {
-        "message": "HTTP Headers: List all the response HTTP headers"
-    },
+
     "bgHost": {
         "message": "Host"
     },
@@ -69,7 +67,7 @@
         "message": "Whois details are stored to the clipboard"
     },
     "bgPing": {
-        "message": "Ping: Test the reachability of this IP address"
+        "message": "Ping: Test the reachability of this website"
     },
     "bgSSL": {
         "message": "SSL Checker: Check SSL certificate"
@@ -83,9 +81,7 @@
     "bgWHOIS": {
         "message": "Whois Lookup: Find the registration and delegation of a domain name"
     },
-    "bgAlexa": {
-        "message": "Alexa: Website traffic, statistics and analytics"
-    },
+
     "bgWOT": {
         "message": "WOT Scorecard: Website reputation ratings"
     },
@@ -98,9 +94,7 @@
     "bgGoogletranslate": {
         "message": "Google Translate: Free service instantly translates words, phrases, and web pages"
     },
-    "bgGooglecache": {
-        "message": "Google Cache: Google cached pages for any web site"
-    },
+
     "bgWikipediadomain": {
         "message": "Wikipedia: Domain search"
     },
@@ -212,12 +206,8 @@
     "optionsWHOIS": {
         "message": "Whois Lookup"
     },
-    "optionsHeaders": {
-        "message": "HTTP Headers"
-    },
-    "optionsAlexa": {
-        "message": "Alexa"
-    },
+
+
     "optionsWOT": {
         "message": "WOT Scorecard"
     },
@@ -230,9 +220,7 @@
     "optionsGoogletranslate": {
         "message": "Google Translate"
     },
-    "optionsGooglecache": {
-        "message": "Google Cache"
-    },
+
     "optionsWikipediadomain": {
         "message": "Wikipedia: Domain"
     },

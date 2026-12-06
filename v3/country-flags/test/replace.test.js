@@ -36,7 +36,6 @@ const replace = vm.runInNewContext(code + '\n;replace', {
   services: {}
 });
 
-// "post:" templates bypass the placeholder chain, hence the plain template
 const tab = url => ({url});
 
 let failed = 0;
@@ -103,6 +102,58 @@ cases.push(() => {
   }
   catch (e) {
     check('[ip] throw message', e.message, 'cannot find IP address');
+  }
+});
+
+// "post:" templates are rewritten into the internal form poster; the
+// placeholders inside the data still run through the regular substitution
+const poster = (href, data) => 'data/post/index.html?href=' +
+  encodeURIComponent(href) + '&data=' + encodeURIComponent(data);
+
+add('post: bundled template', 'post:[["host", "[host]"]]@https://www.ipaddressguide.com/traceroute',
+  'https://example.com/p?x=1',
+  poster('https://www.ipaddressguide.com/traceroute', '[["host", "example.com"]]'));
+add('post: [enurl] inside data', 'post:[["url", "[enurl]"]]@https://svc.com/h', 'https://example.com/a b',
+  poster('https://svc.com/h', '[["url", "https://example.com/a b"]]'));
+add('post: repeated [ip] in data', 'post:[["host", "[ip]"], ["x", "[ip]"]]@https://svc.com/p', 'https://example.com/',
+  poster('https://svc.com/p', '[["host", "9.9.9.9"], ["x", "9.9.9.9"]]'), {ip: '9.9.9.9'});
+
+// "@" characters in the data or the href must not truncate either part
+add('post: literal @ in data', 'post:[["a", "b@c"]]@https://svc.com/p', 'https://example.com/',
+  poster('https://svc.com/p', '[["a", "b@c"]]'));
+add('post: @ in userinfo', 'post:[["a", "b"]]@https://u:p@svc.com/p', 'https://example.com/',
+  poster('https://u:p@svc.com/p', '[["a", "b"]]'));
+
+const rejects = [
+  ['post: without separator', 'post:[["a", "b"]]', 'malformed post template'],
+  ['post: non-http href', 'post:[["a", "b"]]@javascript:alert(1)', 'malformed post template'],
+  ['post: missing href', 'post:[["a", "b"]]@', 'malformed post template'],
+  ['post: malformed JSON', 'post:not-json@https://svc.com/', 'malformed post data'],
+  ['post: flat array', 'post:[1, 2]@https://svc.com/', 'malformed post data'],
+  ['post: triple field', 'post:[["a", "b", "c"]]@https://svc.com/', 'malformed post data']
+];
+cases.push(() => {
+  for (const [name, template, message] of rejects) {
+    try {
+      replace(template, tab('https://example.com/'), {ip: '1.2.3.4'});
+      failed += 1;
+      console.error(`FAIL ${name} did not throw`);
+    }
+    catch (e) {
+      check(name, e.message, message);
+    }
+  }
+});
+
+// a missing [ip] value is still detected through the post: data
+cases.push(() => {
+  try {
+    replace('post:[["host", "[ip]"]]@https://svc.com/p', tab('https://example.com/'), null);
+    failed += 1;
+    console.error('FAIL post: [ip] without obj did not throw');
+  }
+  catch (e) {
+    check('post: [ip] throw message', e.message, 'cannot find IP address');
   }
 });
 

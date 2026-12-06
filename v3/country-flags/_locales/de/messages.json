@@ -38,9 +38,7 @@
     "bgErr4": {
         "message": "Kann die IP-Adresse für diesen Tab nicht ermitteln. Neuladen könnte helfen."
     },
-    "bgHeaders": {
-        "message": "HTTP Header: Alle HTTP-Antwort-Header auflisten"
-    },
+
     "bgHost": {
         "message": "Host"
     },
@@ -54,7 +52,7 @@
         "message": "IP-Adresse in die Zwischenablage kopiert"
     },
     "bgPing": {
-        "message": "Ping: die Erreichbarkeit der IP-Adresse prüfen"
+        "message": "Ping: die Erreichbarkeit der Webseite prüfen"
     },
     "bgDNS": {
         "message": "DNS nachschlagen: einen autoritativen DNS Lookup durchführen"
@@ -71,9 +69,7 @@
     "bgWHOIS": {
         "message": "Whois nachschlagen: Die Registrierung und Delegation einer Domain herausfinden"
     },
-    "bgAlexa": {
-        "message": "Alexa: Webseiten-Datenaufkommen, -Statistiken and -Analytik"
-    },
+
     "bgWOT": {
         "message": "WOT Scorecard: Webseiten-Reputationsbewertungen"
     },
@@ -86,9 +82,7 @@
     "bgGoogletranslate": {
         "message": "Google Translate: Kostenlos Wörter, Sätze oder ganze Webseiten übersetzen"
     },
-    "bgGooglecache": {
-        "message": "Google Cache: von Google zwischengespeicherte Version der Seite abrufen"
-    },
+
     "bgWikipediadomain": {
         "message": "Wikipedia: Domain-Suche"
     },
@@ -161,12 +155,8 @@
     "optionsWHOIS": {
         "message": "Whois nachschlagen"
     },
-    "optionsHeaders": {
-        "message": "HTTP Header"
-    },
-    "optionsAlexa": {
-        "message": "Alexa"
-    },
+
+
     "optionsWOT": {
         "message": "WOT Scorecard"
     },
@@ -179,9 +169,7 @@
     "optionsGoogletranslate": {
         "message": "Google Translate"
     },
-    "optionsGooglecache": {
-        "message": "Google Cache"
-    },
+
     "optionsWikipediadomain": {
         "message": "Wikipedia: Domain"
     },
