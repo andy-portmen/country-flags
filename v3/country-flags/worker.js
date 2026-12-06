@@ -24,12 +24,41 @@ if (typeof importScripts !== 'undefined') {
 
 chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove('tab-' + tabId));
 
-const exec = (cmd, callback) => chrome.runtime.sendNativeMessage ? chrome.runtime.sendNativeMessage('com.add0n.node', {
+// basic validators; page-provided values must never be trusted when
+// building shell commands or native host scripts
+const isIP = ip => typeof ip === 'string' && (
+  (/^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split('.').every(p => Number(p) <= 255)) ||
+  (/^[0-9a-f:.]{2,45}$/i.test(ip) && ip.includes(':'))
+);
+
+const isHostname = hostname => typeof hostname === 'string' && hostname.length <= 253 && (
+  /^[a-z0-9._-]+$/i.test(hostname) || /^\[[0-9a-f:.]+\]$/i.test(hostname)
+);
+
+const PLACEHOLDERS = {
+  ip: 'IP',
+  host: 'HOST',
+  url: 'URL'
+};
+const envRef = (name, isWin) => isWin ? '"%FLAG_' + name + '%"' : '${FLAG_' + name + '}';
+// The custom command receives the resolved values through the environment
+// (FLAG_IP, FLAG_HOST, FLAG_URL) instead of having the values spliced into
+// the command string; page-provided URLs and hostnames can no longer inject
+// shell syntax. Placeholders that the user already quoted ("[ip]", '[ip]')
+// are unwrapped first so that no extra quote layer is added.
+const translate = (cmd, isWin) => cmd
+  .replace(/["']\[(ip|host|url)\]['"]/g, (m, k) => envRef(PLACEHOLDERS[k], isWin))
+  .replace(/\[(ip|host|url)\]/g, (m, k) => envRef(PLACEHOLDERS[k], isWin));
+
+const platform = new Promise(resolve => chrome.runtime.getPlatformInfo(resolve))
+  .catch(() => ({os: 'linux'}));
+
+const exec = (cmd, env, callback) => chrome.runtime.sendNativeMessage ? chrome.runtime.sendNativeMessage('com.add0n.node', {
   permissions: ['child_process'],
-  args: [cmd],
+  args: [cmd, JSON.stringify(env)],
   script: `
     const {exec} = require('child_process');
-    exec(args[0], (err, stdout, stderr) => {
+    exec(args[0], {env: Object.assign({}, process.env, JSON.parse(args[1]))}, (err, stdout, stderr) => {
       push({err, stdout, stderr});
       done();
     });
@@ -42,12 +71,16 @@ const dns = async host => {
   if (!chrome.runtime.sendNativeMessage) {
     throw Error('NO_NATIVE_PERMISSION');
   }
+  if (!isHostname(host)) {
+    throw Error('NOT_A_VALID_HOSTNAME');
+  }
   const r = await chrome.runtime.sendNativeMessage('com.add0n.node', {
     permissions: ['dns'],
+    args: [host],
     script: `
       const dns = require('dns');
 
-      dns.lookup('${host}', (err, address, family) => {
+      dns.lookup(args[0], (err, address, family) => {
         push({err, address, family});
         done();
       });
@@ -142,16 +175,29 @@ const update = (tabId, reason, tab) => {
 
       chrome.runtime.lastError;
       if (prefs['custom-command']) {
-        exec(prefs['custom-command'].replace('[ip]', tab.ip).replace('[host]', tab.hostname).replace('[url]', tab.url), o => {
-          if (o) {
-            if (o.stdout || o.stderr) {
-              title += '\n\n' + (o.stdout || o.stderr).trim();
+        // values are passed through the command's environment; only
+        // validated inputs are forwarded, everything else is emptied out
+        const env = {
+          FLAG_IP: isIP(tab.ip) ? tab.ip : '',
+          FLAG_HOST: isHostname(tab.hostname) ? tab.hostname : '',
+          FLAG_URL: tab.url || ''
+        };
+        platform.then(({os}) => {
+          const isWin = os === 'win';
+          // POSIX sh: empty IFS and disabled globbing make the unquoted
+          // expansions immune to word splitting and pattern expansion
+          const cmd = (isWin ? '' : 'IFS=; set -f; ') + translate(prefs['custom-command'], isWin);
+          exec(cmd, env, o => {
+            if (o) {
+              if (o.stdout || o.stderr) {
+                title += '\n\n' + (o.stdout || o.stderr).trim();
+              }
+              else if (o.err) {
+                title += '\n\n' + JSON.stringify(o.err, undefined, '  ').trim();
+              }
+              chrome.action.setTitle({title, tabId});
             }
-            else if (o.err) {
-              title += '\n\n' + JSON.stringify(o.err, undefined, '  ').trim();
-            }
-            chrome.action.setTitle({title, tabId});
-          }
+          });
         });
       }
       else {
