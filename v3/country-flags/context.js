@@ -111,28 +111,31 @@ const replace = (url, tab, obj) => {
     url = 'data/post/index.html?href=' + encodeURIComponent(s) + '&data=' + encodeURIComponent(data);
   }
 
+  // replacer functions keep page-supplied values with "$&", "$'", "$`", "$$"
+  // from being treated as replacement patterns; replaceAll covers templates
+  // that repeat a placeholder
   url = url
-    .replace('[lang]', chrome.i18n.getUILanguage())
-    .replace('%5Blang%5D', chrome.i18n.getUILanguage())
-    .replace('[url]', tab.url)
-    .replace('%5Burl%5D', tab.url)
-    .replace('[enurl]', encodeURIComponent(tab.url))
-    .replace('%5Benurl%5D', encodeURIComponent(tab.url));
+    .replaceAll('[lang]', () => chrome.i18n.getUILanguage())
+    .replaceAll('%5Blang%5D', () => chrome.i18n.getUILanguage())
+    .replaceAll('[url]', () => tab.url)
+    .replaceAll('%5Burl%5D', () => tab.url)
+    .replaceAll('[enurl]', () => encodeURIComponent(tab.url))
+    .replaceAll('%5Benurl%5D', () => encodeURIComponent(tab.url));
 
   if (url.indexOf('[host]') !== -1 || url.indexOf('%5Bhost%5D') !== -1) {
     const hostname = (new URL(tab.url)).hostname;
-    url = url.replace('[host]', hostname);
-    url = url.replace('%5Bhost%5D', hostname);
+    url = url.replaceAll('[host]', () => hostname);
+    url = url.replaceAll('%5Bhost%5D', () => hostname);
   }
   if (url.indexOf('[curl]') !== -1 || url.indexOf('%5Bcurl%5D') !== -1) {
     const curl = tab.url.split('?')[0].split('#')[0];
-    url = url.replace('[curl]', curl);
-    url = url.replace('%5Bcurl%5D', curl);
+    url = url.replaceAll('[curl]', () => curl);
+    url = url.replaceAll('%5Bcurl%5D', () => curl);
   }
   if (url.indexOf('[ip]') !== -1 || url.indexOf('%5Bip%5D') !== -1) {
     if (obj && obj.ip) {
-      url = url.replace('[ip]', obj.ip);
-      url = url.replace('%5Bip%5D', obj.ip);
+      url = url.replaceAll('[ip]', () => obj.ip);
+      url = url.replaceAll('%5Bip%5D', () => obj.ip);
     }
     else {
       throw Error('cannot find IP address');

@@ -1,0 +1,111 @@
+// run with: node test/replace.test.js
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.join(__dirname, '..');
+
+// context.js only touches chrome at the top level to register listeners (the
+// context-menu build itself is deferred), so a sandbox with no-op listeners
+// and a stubbed i18n is enough to extract the replace() function
+const noop = () => {};
+const code = fs.readFileSync(path.join(root, 'context.js'), 'utf8');
+const replace = vm.runInNewContext(code + '\n;replace', {
+  console,
+  URL,
+  Error,
+  encodeURIComponent,
+  chrome: {
+    i18n: {
+      getUILanguage: () => 'en-US'
+    },
+    runtime: {
+      onInstalled: {addListener: noop},
+      onStartup: {addListener: noop},
+      onMessage: {addListener: noop}
+    },
+    contextMenus: {
+      onClicked: {addListener: noop}
+    },
+    action: {
+      onClicked: {addListener: noop}
+    }
+  },
+  utils: {},
+  pp: {},
+  services: {}
+});
+
+// "post:" templates bypass the placeholder chain, hence the plain template
+const tab = url => ({url});
+
+let failed = 0;
+const check = (name, got, expected) => {
+  if (got !== expected) {
+    failed += 1;
+    console.error(`FAIL ${name}\n  got      ${got}\n  expected ${expected}`);
+  }
+};
+
+const cases = [];
+const add = (name, template, url, expected, obj) => cases.push(
+  () => check(name, replace(template, tab(url), obj), expected)
+);
+
+// a URL carrying replacement-pattern sequences must survive verbatim
+const dirty = 'https://example.com/a$&b?q=$$x';
+add('$& is not expanded', 'https://svc.com/s?u=[url]', dirty,
+  'https://svc.com/s?u=' + dirty);
+add("$$ stays literal", 'https://svc.com/s?u=[url]', 'https://example.com/a$$b',
+  'https://svc.com/s?u=https://example.com/a$$b');
+add("$` is not expanded", 'https://svc.com/s?u=[url]', "pre$`post",
+  'https://svc.com/s?u=pre$`post');
+add("$' is not expanded", 'https://svc.com/s?u=[url]', "pre$'post",
+  'https://svc.com/s?u=pre$\'post');
+
+// templates may repeat a placeholder
+add('repeated [url]', 'https://svc.com/x?u=[url]&y=[url]', dirty,
+  'https://svc.com/x?u=' + dirty + '&y=' + dirty);
+
+// percent-encoded variants behave the same
+add('encoded [url]', 'https://svc.com/s?u=%5Burl%5D', dirty,
+  'https://svc.com/s?u=' + dirty);
+add('repeated encoded [url]', 'https://svc.com/x?u=%5Burl%5D&y=%5Burl%5D', dirty,
+  'https://svc.com/x?u=' + dirty + '&y=' + dirty);
+
+// [enurl] is percent-encoded; "$" has no chance to act as a pattern
+add('[enurl]', 'https://svc.com/s?u=[enurl]', dirty,
+  'https://svc.com/s?u=' + encodeURIComponent(dirty));
+add('repeated [enurl]', 'https://svc.com/x?u=[enurl]&y=[enurl]', dirty,
+  'https://svc.com/x?u=' + encodeURIComponent(dirty) + '&y=' + encodeURIComponent(dirty));
+
+// [curl] keeps the path only; the path may contain pattern sequences
+const curlUrl = 'https://example.com/a$&b?q=1#frag';
+add('[curl] with $&', 'https://svc.com/c?u=[curl]', curlUrl,
+  'https://svc.com/c?u=https://example.com/a$&b');
+add('repeated [curl]', 'https://svc.com/x?u=[curl]&y=[curl]', curlUrl,
+  'https://svc.com/x?u=https://example.com/a$&b&y=https://example.com/a$&b');
+
+// [host] and [lang] sanity (hostnames cannot contain "$")
+add('[host]', 'https://svc.com/w?h=[host]&h=[host]', 'https://example.com/p?x=1',
+  'https://svc.com/w?h=example.com&h=example.com');
+add('[lang]', 'https://svc.com/t?l=[lang]', 'https://example.com/',
+  'https://svc.com/t?l=en-US');
+
+// [ip] uses the resolved IP and still throws when there is none
+add('repeated [ip]', 'https://svc.com/i?ip=[ip]&ip=[ip]', 'https://example.com/',
+  'https://svc.com/i?ip=1.2.3.4&ip=1.2.3.4', {ip: '1.2.3.4'});
+cases.push(() => {
+  try {
+    replace('https://svc.com/i?ip=[ip]', tab('https://example.com/'), null);
+    failed += 1;
+    console.error('FAIL [ip] without obj did not throw');
+  }
+  catch (e) {
+    check('[ip] throw message', e.message, 'cannot find IP address');
+  }
+});
+
+cases.forEach(run => run());
+console.log(`${cases.length - failed}/${cases.length} passed`);
+process.exit(failed ? 1 : 0);
