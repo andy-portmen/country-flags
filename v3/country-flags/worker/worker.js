@@ -7,6 +7,8 @@
   // The response of this URL is not trusted; it is validated before it is
   // used and before it is stored in the cache
   const m = 'https://cdn.jsdelivr.net/gh/andy-portmen/country-flags@master/v3/country-flags/data/assets/GeoLite2-Country.db';
+  // cool-down before a failed initialization is attempted again
+  const RETRY_DELAY = 30 * 1000;
 
   // Parse the database and resolve two well-known IPs (Google DNS over
   // IPv4 and IPv6) to make sure the file is actually usable before it is
@@ -40,22 +42,48 @@
   };
 
   // a cache that cannot store anything, when the "caches" API is missing
+  // or unusable
+  const stub = {
+    match() {
+      return false;
+    },
+    put() {},
+    delete() {}
+  };
   let storable = true;
+  // a rejecting Cache API must not abort the initialization; "match" and
+  // "delete" are downgraded to their no-cache behavior and the cache is
+  // disabled for the rest of this run
+  const shield = cache => ({
+    match: (...args) => cache.match(...args).catch(e => {
+      console.warn('cannot use "caches"', e);
+      storable = false;
+      return false;
+    }),
+    delete: (...args) => cache.delete(...args).catch(e => {
+      console.warn('cannot use "caches"', e);
+      storable = false;
+    }),
+    put: (...args) => cache.put(...args)
+  });
+
+  let isLoaded = false;
+  let requests = [];
+  let initializing = null; // the in-flight initialization, if any
+  let failedAt = 0; // when the last initialization failed
+
+  // Fetch and validate both databases. The returned promise never
+  // rejects; a total failure is reported to the queued requests and a
+  // retry is scheduled after the cool-down
   // https://github.com/andy-portmen/country-flags/issues/72
-  (typeof caches === 'undefined' ? {
+  const init = () => (typeof caches === 'undefined' ? {
     open() {
       return Promise.reject(Error('caches is disabled'));
     }
-  } : caches).open('cache').catch(e => {
+  } : caches).open('cache').then(shield).catch(e => {
     console.warn('cannot use "caches"', e);
     storable = false;
-    return {
-      match() {
-        return false;
-      },
-      put() {},
-      delete() {}
-    };
+    return stub;
   }).then(async cache => {
     // slot 0 is filled with the cached copy of the latest database when
     // the entry is usable; otherwise the bundled database is used and a
@@ -107,6 +135,7 @@
       isLoaded = true;
       requests.forEach(([data, c]) => self.perform(data, c));
       requests = [];
+      initializing = null;
     }
     else {
       throw Error('no usable GeoIP database');
@@ -134,8 +163,10 @@
     }
   }).catch(e => {
     console.warn('GeoIP initialization is failed', e);
-    // stop queueing and report the failure to the queued requests
-    isLoaded = true;
+    // report the failure to the queued requests; a new attempt starts
+    // after the cool-down and answers whatever gets queued in the
+    // meantime
+    failedAt = Date.now();
     const pending = requests;
     requests = [];
     pending.forEach(([data, c]) => {
@@ -148,10 +179,19 @@
         console.warn('cannot report the failure', e);
       }
     });
+    initializing = null;
+    setTimeout(initialize, RETRY_DELAY);
   });
 
-  let isLoaded = false;
-  let requests = [];
+  // start an initialization unless one is already in flight, the
+  // databases are loaded, or the cool-down of the last failure is still
+  // running
+  const initialize = () => {
+    if (initializing || isLoaded || Date.now() - failedAt < RETRY_DELAY) {
+      return;
+    }
+    initializing = init();
+  };
 
   self.perform = (data, c) => {
     if (isLoaded) {
@@ -171,6 +211,11 @@
     }
     else {
       requests.push([data, c]);
+      // a failed initialization is retried on demand; the queued lookups
+      // are answered by the next attempt
+      initialize();
     }
   };
+
+  initialize();
 }
