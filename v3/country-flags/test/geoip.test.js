@@ -31,23 +31,19 @@ const isNew = url => url.endsWith('GeoLite2-Country.db');
 const isOld = url => url.includes('GeoLite2-Country-Old.db');
 
 // an extension-package like response; the asset is re-read on every call
-// so that the scenarios cannot share state through their buffers
+// so that the scenarios cannot share state through their buffers. The
+// background download clones the response to keep its headers in the
+// cache, so the clone is a fresh read of the same asset
 const file = name => {
   const buffer = fs.readFileSync(path.join(root, 'data', 'assets', name));
   return {
     ok: true,
+    clone: () => file(name),
     arrayBuffer: () => Promise.resolve(
       buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength)
     )
   };
 };
-
-// a Response stub; only the background download constructs one
-class Response {
-  constructor(body) {
-    this.body = body;
-  }
-}
 
 // boot a fresh service-worker-like realm: the two scripts of the
 // background page are evaluated in one context (mmdb.js goes first,
@@ -72,7 +68,6 @@ const boot = serve => {
       error: console.error
     },
     TextDecoder,
-    Response,
     setTimeout: (fn, delay) => {
       timers.push([fn, delay]);
     },

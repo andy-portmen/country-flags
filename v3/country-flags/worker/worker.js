@@ -1,12 +1,16 @@
 'use strict';
 
+// https://github.com/andy-portmen/country-flags/issues/13
+// The response of this URL is not trusted; it is validated before it is
+// used and before it is stored in the cache. The constant lives at the
+// script level so that cache.js revalidates the entry of this very URL
+// without duplicating it
+const GEOIP_DB = 'https://cdn.jsdelivr.net/gh/andy-portmen/country-flags@master/v3/country-flags/data/assets/GeoLite2-Country.db';
+
 {
   const jGeoIPs = [];
   const GeoIP = self.geoip;
-  // https://github.com/andy-portmen/country-flags/issues/13
-  // The response of this URL is not trusted; it is validated before it is
-  // used and before it is stored in the cache
-  const m = 'https://cdn.jsdelivr.net/gh/andy-portmen/country-flags@master/v3/country-flags/data/assets/GeoLite2-Country.db';
+  const m = GEOIP_DB;
   // cool-down before a failed initialization is attempted again
   const RETRY_DELAY = 30 * 1000;
 
@@ -171,9 +175,13 @@
       try {
         const r = await fetch(m);
         if (r.ok) {
+          // the stored clone keeps the response headers (ETag,
+          // Last-Modified) so that cache.js can revalidate this entry
+          // with a conditional request instead of downloading it again
+          const clone = r.clone();
           const buffer = await r.arrayBuffer();
           const geo = validate(buffer);
-          await cache.put(m, new Response(buffer));
+          await cache.put(m, clone);
           console.info('new GeoLite2-Country.db', m);
           jGeoIPs[0] = geo;
         }
