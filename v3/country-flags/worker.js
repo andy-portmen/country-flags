@@ -1,9 +1,9 @@
-/* global importScripts, utils  */
+/* global importScripts, utils, countries  */
 
 if (typeof importScripts !== 'undefined') {
   // ipaddr.js goes first: require.js introduces a global "module" that its
   // UMD wrapper would otherwise mistake for a CommonJS environment
-  importScripts('worker/vendor/ipaddr.js', 'worker/utils.js');
+  importScripts('worker/vendor/ipaddr.js', 'worker/utils.js', 'worker/countries.js');
   importScripts('worker/require.js', 'worker/vendor/jgeoip.js', 'worker/worker.js');
   importScripts('existing.js');
   importScripts('services.js', 'context.js');
@@ -175,12 +175,13 @@ const update = (tabId, reason, tab) => {
       title += '\nHost: ' + tab.hostname;
     }
     else {
+      const code = countries.normalize(country);
       path = {
-        16: '/data/icons/flags/16/' + country + '.png',
-        32: '/data/icons/flags/32/' + country + '.png',
-        48: '/data/icons/flags/48/' + country + '.png'
+        16: countries.flagPath(code, 16),
+        32: countries.flagPath(code, 32),
+        48: countries.flagPath(code, 48)
       };
-      title += utils.translate('bgCountry') + ': ' + utils.translate('country_' + country);
+      title += utils.translate('bgCountry') + ': ' + countries.name(code);
       title += '\n' + utils.translate('bgHost') + ': ' + tab.hostname;
     }
     title += '\n' + utils.translate('bgIP') + ': ' + (tab.ip || 'N/A');
@@ -201,7 +202,10 @@ const update = (tabId, reason, tab) => {
       'custom-command': '',
       'show-from-cache': false
     }, prefs => setTimeout(() => {
-      chrome.action.setIcon({tabId, path}, () => chrome.runtime.lastError);
+      // a failed setIcon (missing asset, dead tab) must not be swallowed:
+      // the previous site's flag would silently stay on display
+      chrome.action.setIcon({tabId, path}, () => chrome.runtime.lastError &&
+        console.warn('setIcon', chrome.runtime.lastError.message));
       if (
         prefs['show-from-cache'] &&
         reason && reason.startsWith('xDNS') && reason.endsWith('resolved')
@@ -258,7 +262,10 @@ const resolve = (tabId, ip, tab, reason) => {
   self.perform({tabId, ip}, async data => {
     const {error} = data;
     const dc = data.country || data.registered_country;
-    const country = (dc ? dc.iso_code : (data.continent ? data.continent.code : ''));
+    // continent-only answers are prefixed to keep them distinguishable from
+    // real countries sharing the same letters (AS = American Samoa vs Asia);
+    // countries.normalize() understands the prefix at display time
+    const country = (dc ? dc.iso_code : (data.continent ? 'cont-' + data.continent.code : ''));
 
     // one single re-read/merge/write per lookup; `top` is re-evaluated on
     // the fresh record so that a frame sharing the top document's IP

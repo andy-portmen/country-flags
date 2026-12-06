@@ -34,6 +34,7 @@
     "scripts": [
         "worker/vendor/ipaddr.js",
         "worker/utils.js",
+        "worker/countries.js",
         "worker/require.js",
         "worker/vendor/jgeoip.js",
         "worker/worker.js",

@@ -143,6 +143,9 @@
     "bgFromCache": {
         "message": ">>> Probably Loaded From Cache <<<"
     },
+    "bgUnknown": {
+        "message": "Unknown"
+    },
     "optionsTitle": {
         "message": "Options page :: Country Flags & IP Whois"
     },
@@ -372,6 +375,9 @@
     "country_AI": {
         "message": "Anguilla"
     },
+    "country_A1": {
+        "message": "Anonymous Proxy"
+    },
     "country_AQ": {
         "message": "Antarctica"
     },
@@ -386,6 +392,9 @@
     },
     "country_AW": {
         "message": "Aruba"
+    },
+    "country_AP": {
+        "message": "Asia/Pacific Region"
     },
     "country_AU": {
         "message": "Australia"
@@ -429,6 +438,9 @@
     "country_BO": {
         "message": "Bolivia"
     },
+    "country_BQ": {
+        "message": "Bonaire, Sint Eustatius and Saba"
+    },
     "country_BA": {
         "message": "Bosnia And Herzegovina"
     },
@@ -464,6 +476,9 @@
     },
     "country_CA": {
         "message": "Canada"
+    },
+    "country_IC": {
+        "message": "Canary Islands"
     },
     "country_CV": {
         "message": "Cape Verde"
@@ -515,6 +530,9 @@
     },
     "country_CU": {
         "message": "Cuba"
+    },
+    "country_CW": {
+        "message": "Curaçao"
     },
     "country_CY": {
         "message": "Cyprus"
@@ -699,6 +717,9 @@
     "country_KR": {
         "message": "Korea"
     },
+    "country_XK": {
+        "message": "Kosovo"
+    },
     "country_KW": {
         "message": "Kuwait"
     },
@@ -837,6 +858,9 @@
     "country_NF": {
         "message": "Norfolk Island"
     },
+    "country_KP": {
+        "message": "North Korea"
+    },
     "country_MP": {
         "message": "Northern Mariana Islands"
     },
@@ -845,6 +869,9 @@
     },
     "country_OM": {
         "message": "Oman"
+    },
+    "country_O1": {
+        "message": "Other Country"
     },
     "country_PK": {
         "message": "Pakistan"
@@ -927,6 +954,9 @@
     "country_ST": {
         "message": "Sao Tome And Principe"
     },
+    "country_A2": {
+        "message": "Satellite Provider"
+    },
     "country_SA": {
         "message": "Saudi Arabia"
     },
@@ -941,6 +971,9 @@
     },
     "country_SL": {
         "message": "Sierra Leone"
+    },
+    "country_SX": {
+        "message": "Sint Maarten"
     },
     "country_SG": {
         "message": "Singapore"
@@ -962,6 +995,9 @@
     },
     "country_GS": {
         "message": "South Georgia And Sandwich Isl."
+    },
+    "country_SS": {
+        "message": "South Sudan"
     },
     "country_ES": {
         "message": "Spain"
@@ -1088,5 +1124,23 @@
     },
     "country_private": {
         "message": "Private IP address"
+    },
+    "continent_AF": {
+        "message": "Africa"
+    },
+    "continent_AN": {
+        "message": "Antarctica"
+    },
+    "continent_AS": {
+        "message": "Asia"
+    },
+    "continent_NA": {
+        "message": "North America"
+    },
+    "continent_OC": {
+        "message": "Oceania"
+    },
+    "continent_SA": {
+        "message": "South America"
     }
 }
