@@ -1,85 +1,340 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #fff;
+  --fg: #4d5156;
+  --muted: #888;
+  --accent: #07c;
+  --border: rgba(0, 0, 0, 0.25);
+  --note-bg: #f9f9f9;
+  --focus-bg: #e5f8ff;
+  --btn-ink: #444;
+  --btn-image: linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237) 38%, rgb(222, 222, 222));
+  --btn-shadow: rgba(0, 0, 0, 0.08) 0 1px 0, rgba(255, 255, 255, 0.75) 0 1px 2px inset;
+  --btn-text-shadow: rgb(240, 240, 240) 0 1px 0;
+  --divider: #ccc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #292a2d;
+    --fg: #e8eaed;
+    --muted: #9aa0a6;
+    --accent: #8ab4f8;
+    --border: rgba(255, 255, 255, 0.3);
+    --note-bg: #202124;
+    --focus-bg: #1a3547;
+    --btn-ink: #e8eaed;
+    --btn-image: linear-gradient(#3c3d40, #3c3d40 38%, #46474a);
+    --btn-shadow: rgba(0, 0, 0, 0.4) 0 1px 0, rgba(255, 255, 255, 0.08) 0 1px 2px inset;
+    --btn-text-shadow: none;
+    --divider: #555;
+  }
+}
+
 body {
   font-size: 14px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", sans-serif;
-  background-color: #fff;
-  color: #4d5156;
-  width: min(100% - 2rem, 70rem);
-  margin-inline: auto;
+  background-color: var(--bg);
+  color: var(--fg);
+  inline-size: min(100% - 2rem, 70rem);
+  /* margin-block must be 0: the UA default 8px would push the 100dvh body
+     past the viewport and put a scrollbar on the page */
+  margin: 0 auto;
+  block-size: 100dvh;
+  display: grid;
+  /* narrow: tabs on top; only the tab content scrolls */
+  grid-template-areas: "tabs" "main" "footer";
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0.5rem 1rem;
 }
-select,
-button,
-input[type=submit],
-input[type=button] {
-  padding: 5px 10px;
-  color: #444;
-  background-image: linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237) 38%, rgb(222, 222, 222));
-  box-shadow: rgba(0, 0, 0, 0.08) 0 1px 0, rgba(255, 255, 255, 0.75) 0 1px 2px inset;
-  text-shadow: rgb(240, 240, 240) 0 1px 0;
+
+@media (min-width: 48rem) {
+  body {
+    /* wide: tabs on the left */
+    grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "tabs main" "footer footer";
+  }
 }
-select,
-button,
-textarea,
-input {
-  border: solid 1px rgba(0, 0, 0, 0.25);
+
+/* tabs */
+
+.tabs {
+  grid-area: tabs;
+  display: flex;
+  overflow-x: auto;
 }
-input[type=button]:disabled {
-  opacity: 0.5;
+
+[role="tab"] {
+  position: relative;
+  flex: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  padding: 0.6rem 0.75rem;
+  border: none;
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+  cursor: pointer;
 }
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  display: block;
+
+[role="tab"]:hover {
+  background-color: var(--note-bg);
 }
-textarea,
-input[type=text],
-input[type=number] {
-  padding: 7px 5px;
-  outline: none;
+
+[aria-selected="true"] {
+  color: var(--accent);
 }
-input[type=text] {
-  width: 100%;
-  box-sizing: border-box;
+
+/* the selected indicator must not rely on color alone (WCAG 1.4.1); a border
+   on a pseudo-element survives forced-colors mode */
+[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--accent);
 }
-textarea:focus,
-input[type=text]:focus,
-input[type=number]:focus {
-  background-color: #e5f8ff;
+
+@media (min-width: 48rem) {
+  .tabs {
+    flex-direction: column;
+    align-content: start;
+    overflow: visible;
+    border-inline-end: solid 1px var(--divider);
+  }
+  [role="tab"] {
+    padding: 0.6rem 0.9rem;
+  }
+  [aria-selected="true"]::after {
+    inset: 0 auto 0 0;
+    border: none;
+    border-inline-start: 3px solid var(--accent);
+  }
 }
-a,
-a:visited {
-  color: #07c;
+
+/* tab panels; all panels share one grid cell, because hidden="until-found"
+   panels still participate in grid layout */
+
+main {
+  grid-area: main;
+  display: grid;
+  overflow-y: auto;
+  min-block-size: 0;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
-table {
-  border-collapse: collapse;
-  table-layout: fixed;
+
+[role="tabpanel"] {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  /* stretch would give the hidden panels a full-height box stacked on top of
+     the visible one, intercepting every pointer event; start collapses them
+     to a 0-height box (they carry no padding or border) */
+  align-self: start;
 }
-td {
-  white-space: nowrap;
+
+[role="tabpanel"][hidden] {
+  /* guard: a hidden panel must never intercept pointer events */
+  pointer-events: none;
 }
-td:nth-child(2) {
-  padding-right: 10px;
+
+/* never style the panel element itself; with hidden="until-found" it would
+   render as an empty strip */
+.panel-body {
+  padding-block: 0.25rem 1rem;
 }
-th {
-  font-weight: normal;
-  text-align: left;
-  padding: 10px 0;
-  background-color: rgba(0, 0, 0, 0.1);
+
+h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0.5rem 0;
 }
-.spacer {
-  border-bottom: solid 10px #fff;
-}
-.spacer:not(:first-of-type) {
-  border-top: solid 10px #fff;
-}
+
 .note {
   white-space: normal;
-  background: #f9f9f9;
-  padding: 0 10px;
+  background: var(--note-bg);
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
 }
+
+/* form rows */
+
+.grid-form {
+  display: grid;
+  grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  align-items: center;
+}
+
+.grid-form > label {
+  max-inline-size: 24rem;
+}
+
+.grid-form .check {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.grid-form .desc {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 90%;
+  margin: 0;
+}
+
+@media (max-width: 30rem) {
+  .grid-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* services list */
+
+#entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+#entries li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(9rem, 1.1fr) minmax(0, 1.4fr);
+  gap: 0.35rem 0.6rem;
+  align-items: center;
+}
+
+#entries .label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+#entries .label input[type="text"] {
+  min-inline-size: 0;
+}
+
+@media (max-width: 30rem) {
+  #entries li {
+    grid-template-columns: 1.6rem 1fr;
+  }
+  #entries li > input[type="text"] {
+    grid-column: 1 / -1;
+  }
+}
+
+#entries li.sortable-ghost {
+  opacity: 0.4;
+}
+
+/* form controls */
+
+select,
+button,
+input {
+  border: solid 1px var(--border);
+}
+
+select,
+button {
+  padding: 5px 10px;
+  font: inherit;
+  color: var(--btn-ink);
+  background-image: var(--btn-image);
+  box-shadow: var(--btn-shadow);
+  text-shadow: var(--btn-text-shadow);
+}
+
+button {
+  cursor: pointer;
+}
+
+input[type="text"],
+input[type="number"] {
+  padding: 7px 5px;
+}
+
+input[type="text"] {
+  inline-size: 100%;
+}
+
+input[type="number"] {
+  inline-size: 8rem;
+  justify-self: start;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus {
+  background-color: var(--focus-bg);
+}
+
+/* reorder handle; keyboard alternative: focus it and use the arrow keys */
+
 .move {
-  width: 16px;
-  height: 16px;
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  text-shadow: none;
   background: url('move.svg') center center no-repeat;
   background-size: 10px;
   cursor: row-resize;
+  opacity: 0.7;
+}
+
+.move:hover,
+.move:focus-visible {
+  opacity: 1;
+}
+
+/* the copy-ip service has no URL to configure */
+#copy-ip {
+  opacity: 0;
+}
+
+/* footer */
+
+footer {
+  grid-area: footer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-block: 0.75rem;
+  border-block-start: dashed 1px var(--divider);
+}
+
+footer p {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#status {
+  color: var(--muted);
 }

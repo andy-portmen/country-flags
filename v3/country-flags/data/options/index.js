@@ -4,10 +4,112 @@
 const _ = id => chrome.i18n.getMessage(id);
 const info = document.getElementById('status');
 
+document.documentElement.lang = chrome.i18n.getUILanguage();
+
+// tabs; the initial state (selected tab and hidden panels) is rendered in the
+// HTML and corrected from location.hash before first paint. Inactive panels
+// use hidden="until-found", so find-in-page can still reveal them.
+const tabs = [...document.querySelectorAll('[role=tab]')];
+const panels = [...document.querySelectorAll('[role=tabpanel]')];
+const tabOf = panel => document.getElementById(panel.getAttribute('aria-labelledby'));
+const panelOf = tab => panels.find(p => p.getAttribute('aria-labelledby') === tab.id);
+
+const select = (tab, focus = false) => {
+  tabs.forEach(t => {
+    const selected = t === tab;
+    t.setAttribute('aria-selected', selected);
+    t.tabIndex = selected ? 0 : -1;
+    if (selected) {
+      panelOf(t).removeAttribute('hidden');
+    }
+    else {
+      panelOf(t).setAttribute('hidden', 'until-found');
+    }
+  });
+  history.replaceState(null, '', '#' + tab.id.replace(/^tab-/, ''));
+  if (focus) {
+    tab.focus();
+  }
+  tab.scrollIntoView({
+    block: 'nearest',
+    inline: 'nearest'
+  });
+};
+
+const selectFromHash = () => {
+  const tab = tabs.find(t => t.id === 'tab-' + location.hash.slice(1));
+  if (tab) {
+    select(tab);
+  }
+};
+window.addEventListener('hashchange', selectFromHash);
+// initial roving tabindex; selectFromHash() may override it below
+tabs.forEach(t => t.tabIndex = t.getAttribute('aria-selected') === 'true' ? 0 : -1);
+selectFromHash();
+
+const tablist = document.querySelector('[role=tablist]');
+tablist.addEventListener('click', e => {
+  const tab = e.target.closest('[role=tab]');
+  if (tab) {
+    select(tab);
+  }
+});
+// roving tabindex; selection follows focus
+tablist.addEventListener('keydown', e => {
+  const current = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+  const step = {
+    ArrowRight: 1,
+    ArrowDown: 1,
+    ArrowLeft: -1,
+    ArrowUp: -1
+  }[e.key];
+  let next = null;
+  if (step) {
+    next = (current + step + tabs.length) % tabs.length;
+  }
+  else if (e.key === 'Home') {
+    next = 0;
+  }
+  else if (e.key === 'End') {
+    next = tabs.length - 1;
+  }
+  if (next === null) {
+    return;
+  }
+  e.preventDefault();
+  select(tabs[next], true);
+});
+// find-in-page revealing a hidden panel must bring the tab state back in sync
+document.addEventListener('beforematch', e => {
+  const panel = e.target.closest('[role=tabpanel]');
+  if (panel) {
+    select(tabOf(panel));
+  }
+});
+
 // sortable
 const sortable = new Sortable(document.getElementById('entries'), {
   animation: 150,
   handle: '.move'
+});
+
+// keyboard alternative to drag-and-drop; like dragging, the new order is
+// only stored when the options are saved
+document.getElementById('entries').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') {
+    return;
+  }
+  const handle = e.target.closest('.move');
+  if (!handle) {
+    return;
+  }
+  const li = handle.closest('li');
+  const other = e.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
+  if (other) {
+    li.parentNode.insertBefore(li, e.key === 'ArrowUp' ? other : other.nextElementSibling);
+    handle.focus();
+  }
+  e.preventDefault();
 });
 
 const native = callback => chrome.runtime.sendNativeMessage('com.add0n.node', {
@@ -48,7 +150,11 @@ chrome.storage.local.get({
 }, prefs => document.getElementById('dns').checked = prefs.dns);
 
 // preferences
+const saveButton = document.getElementById('save');
+// it stays disabled until restore completed; a click before the async storage
+// reads finished would store the blank form over the real values
 function save() {
+  const delay = Number(document.getElementById('display-delay').value);
   const prefs = services.names.reduce((p, c) => {
     p[c] = document.getElementById(c).value;
     return p;
@@ -62,7 +168,7 @@ function save() {
     'custom-cmd-4-title': document.getElementById('custom-cmd-4-title').value,
     'custom-cmd-5-title': document.getElementById('custom-cmd-5-title').value,
     'custom-command': document.getElementById('custom-command').value,
-    'display-delay': Math.max(0, Number(document.getElementById('display-delay').value)),
+    'display-delay': Math.min(600, Math.max(0, delay || 0)),
     'page-action-type': document.getElementById('page-action-type').value,
     'observer-types': document.getElementById('subframes').checked ? ['main_frame', 'sub_frame'] : ['main_frame']
   }), () => {
@@ -114,6 +220,7 @@ function restore() {
     'page-action-type': 'host'
   }, services.urls), prefs => {
     Object.entries(prefs).forEach(([key, value]) => document.getElementById(key).value = value);
+    saveButton.disabled = false;
   });
 
   const prefs = services.menuitems().reduce((p, c) => {
@@ -128,23 +235,28 @@ function restore() {
     'other-services': true
   }), prefs => {
     Object.entries(prefs).forEach(([key, value]) => document.getElementById(key).checked = value);
+    saveButton.disabled = false;
   });
   chrome.storage.local.get({
     'observer-types': ['main_frame']
   }, prefs => {
     document.getElementById('subframes').checked = prefs['observer-types'].indexOf('sub_frame') !== -1;
+    saveButton.disabled = false;
   });
 
   chrome.storage.local.get({
     sorting: []
-  }, prefs => sortable.sort(prefs.sorting));
+  }, prefs => {
+    sortable.sort(prefs.sorting);
+    saveButton.disabled = false;
+  });
 }
 document.addEventListener('DOMContentLoaded', restore);
-document.getElementById('save').addEventListener('click', save);
+saveButton.addEventListener('click', save);
 // reset
 document.getElementById('reset').addEventListener('click', e => {
   if (e.detail === 1) {
-    info.textContent = 'Double-click to reset!';
+    info.textContent = _('optionsResetHint');
     window.setTimeout(() => info.textContent = '', 750);
   }
   else {
@@ -164,7 +276,8 @@ document.getElementById('support').addEventListener('click', () => chrome.tabs.c
   const value = e.dataset.value;
   const message = chrome.i18n.getMessage(e.dataset.i18n);
   if (value) {
-    e.setAttribute(value, message);
+    // data-value may name multiple attributes ("placeholder,aria-label")
+    value.split(',').forEach(v => e.setAttribute(v.trim(), message));
   }
   else {
     e.textContent = message;

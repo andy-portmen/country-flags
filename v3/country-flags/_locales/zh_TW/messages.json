@@ -1048,5 +1048,23 @@
     },
     "country_private": {
         "message": "私有 IP 地址"
+    },
+    "optionsImportButton": {
+        "message": "匯入偏好設定"
+    },
+    "optionsExportButton": {
+        "message": "匯出偏好設定"
+    },
+    "optionsMoveHandle": {
+        "message": "重新排序（使用上下方向鍵）"
+    },
+    "optionsResetHint": {
+        "message": "雙擊以重置！"
+    },
+    "optionsNativeTab": {
+        "message": "原生 DNS"
+    },
+    "optionsTabs": {
+        "message": "設定分區"
     }
 }

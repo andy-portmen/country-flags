@@ -1051,5 +1051,23 @@
    },
    "optionsWolframalpha": {
       "message": "Wolfram|Alpha"
-   }
+   },
+    "optionsImportButton": {
+        "message": "导入设置"
+    },
+    "optionsExportButton": {
+        "message": "导出设置"
+    },
+    "optionsMoveHandle": {
+        "message": "重新排序（使用上下方向键）"
+    },
+    "optionsResetHint": {
+        "message": "双击以重置！"
+    },
+    "optionsNativeTab": {
+        "message": "原生 DNS"
+    },
+    "optionsTabs": {
+        "message": "设置分区"
+    }
 }

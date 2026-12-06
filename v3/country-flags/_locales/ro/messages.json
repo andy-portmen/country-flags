@@ -1006,5 +1006,23 @@
         },
     "country_A2": {
         "message": "Furnizor de servicii prin satelit"
-        }
+        },
+    "optionsImportButton": {
+        "message": "Importă preferințele"
+    },
+    "optionsExportButton": {
+        "message": "Exportă preferințele"
+    },
+    "optionsMoveHandle": {
+        "message": "Rearanjează (tastele săgeată sus/jos)"
+    },
+    "optionsResetHint": {
+        "message": "Dați dublu clic pentru resetare!"
+    },
+    "optionsNativeTab": {
+        "message": "DNS nativ"
+    },
+    "optionsTabs": {
+        "message": "Secțiunile opțiunilor"
+    }
 }

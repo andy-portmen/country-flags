@@ -1130,5 +1130,23 @@
     },
     "continent_SA": {
         "message": "South America"
+    },
+    "optionsImportButton": {
+        "message": "Import Preferences"
+    },
+    "optionsExportButton": {
+        "message": "Export Preferences"
+    },
+    "optionsMoveHandle": {
+        "message": "Reorder (use the Arrow Up and Arrow Down keys)"
+    },
+    "optionsResetHint": {
+        "message": "Double-click to reset!"
+    },
+    "optionsNativeTab": {
+        "message": "Native DNS"
+    },
+    "optionsTabs": {
+        "message": "Options sections"
     }
 }

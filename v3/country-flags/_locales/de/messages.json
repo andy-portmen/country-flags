@@ -982,5 +982,23 @@
     },
     "country_private": {
         "message": "Private IP-Adresse"
+    },
+    "optionsImportButton": {
+        "message": "Einstellungen importieren"
+    },
+    "optionsExportButton": {
+        "message": "Einstellungen exportieren"
+    },
+    "optionsMoveHandle": {
+        "message": "Umsortieren (Pfeiltasten auf/ab)"
+    },
+    "optionsResetHint": {
+        "message": "Zum Zurücksetzen doppelt klicken!"
+    },
+    "optionsNativeTab": {
+        "message": "System-DNS"
+    },
+    "optionsTabs": {
+        "message": "Einstellungsbereiche"
     }
 }
