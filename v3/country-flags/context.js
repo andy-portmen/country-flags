@@ -2,75 +2,91 @@
 'use strict';
 
 // context menu
-const contexts = () => chrome.storage.local.get({
-  ...services.urls,
-  ...services.menuitems().reduce((p, c) => {
-    p[c] = services.default(c);
-    return p;
-  }, {}),
-  'custom-cmd-1': '',
-  'custom-cmd-2': '',
-  'custom-cmd-3': '',
-  'custom-cmd-4': '',
-  'custom-cmd-5': '',
-  'custom-cmd-1-title': '',
-  'custom-cmd-2-title': '',
-  'custom-cmd-3-title': '',
-  'custom-cmd-4-title': '',
-  'custom-cmd-5-title': '',
-  'other-services': true,
-  'sorting': []
-}, async prefs => {
-  const dictionary = id => {
-    if (id.startsWith('custom-cmd-')) {
-      const n = id.slice(-1);
-      return prefs[`custom-cmd-${n}-title`] || utils.translate('bgCustom' + n);
-    }
-    else {
-      return utils.translate(services.dictionary[id]);
-    }
-  };
+const contexts = (() => {
+  // serialize rebuilds: overlapping removeAll/create pairs could otherwise
+  // wipe a freshly built menu mid-flight
+  let chain = Promise.resolve();
+  const get = keys => new Promise(resolve => chrome.storage.local.get(keys, resolve));
+  const build = async () => {
+    const prefs = await get({
+      ...services.urls,
+      ...services.menuitems().reduce((p, c) => {
+        p[c] = services.default(c);
+        return p;
+      }, {}),
+      'custom-cmd-1': '',
+      'custom-cmd-2': '',
+      'custom-cmd-3': '',
+      'custom-cmd-4': '',
+      'custom-cmd-5': '',
+      'custom-cmd-1-title': '',
+      'custom-cmd-2-title': '',
+      'custom-cmd-3-title': '',
+      'custom-cmd-4-title': '',
+      'custom-cmd-5-title': '',
+      'other-services': true,
+      'sorting': []
+    });
+    const dictionary = id => {
+      if (id.startsWith('custom-cmd-')) {
+        const n = id.slice(-1);
+        return prefs[`custom-cmd-${n}-title`] || utils.translate('bgCustom' + n);
+      }
+      else {
+        return utils.translate(services.dictionary[id]);
+      }
+    };
 
-  const names = services.names
-    .filter(id => id !== 'ip' && id !== 'host')
-    // do not display custom commands when the URL is not set
-    .filter(id => id.startsWith('custom-cmd-') ? prefs[id] : true);
+    const names = services.names
+      .filter(id => id !== 'ip' && id !== 'host')
+      // do not display custom commands when the URL is not set
+      .filter(id => id.startsWith('custom-cmd-') ? prefs[id] : true);
 
 
-  names.sort((a, b) => {
-    return prefs.sorting.indexOf(a) - prefs.sorting.indexOf(b);
-  });
+    names.sort((a, b) => {
+      return prefs.sorting.indexOf(a) - prefs.sorting.indexOf(b);
+    });
 
-  const items = names.filter(key => prefs[key + '-menuitem']).slice(0, 5);
-  for (const id of items) {
-    chrome.contextMenus.create({
-      contexts: ['action'],
-      id,
-      title: await dictionary(id)
-    }, () => chrome.runtime.lastError);
-  }
+    // menus persist across browser restarts, so leftovers from a previous
+    // session make every create() below fail with a duplicate-ID error
+    // (which the create callbacks swallow); wipe them before rebuilding
+    await new Promise(resolve => chrome.contextMenus.removeAll(resolve));
 
-  // other services
-  if (prefs['other-services']) {
-    chrome.contextMenus.create({
-      id: 'other-services',
-      contexts: ['action'],
-      title: utils.translate('bgOtherServices')
-    }, () => chrome.runtime.lastError);
-    // change order (everything checked above 5 is located on top of the others menu)
-    for (const id of [
-      ...names.filter(id => items.indexOf(id) === -1).filter(key => prefs[key + '-menuitem'] === true),
-      ...names.filter(id => items.indexOf(id) === -1).filter(key => prefs[key + '-menuitem'] === false)
-    ]) {
+    const items = names.filter(key => prefs[key + '-menuitem']).slice(0, 5);
+    for (const id of items) {
       chrome.contextMenus.create({
         contexts: ['action'],
         id,
-        title: await dictionary(id),
-        parentId: 'other-services'
-      }, () => chrome.runtime.lastError);
+        title: await dictionary(id)
+      }, () => chrome.runtime.lastError && console.warn(chrome.runtime.lastError.message));
     }
-  }
-});
+
+    // other services
+    if (prefs['other-services']) {
+      chrome.contextMenus.create({
+        id: 'other-services',
+        contexts: ['action'],
+        title: utils.translate('bgOtherServices')
+      }, () => chrome.runtime.lastError && console.warn(chrome.runtime.lastError.message));
+      // change order (everything checked above 5 is located on top of the others menu)
+      for (const id of [
+        ...names.filter(id => items.indexOf(id) === -1).filter(key => prefs[key + '-menuitem'] === true),
+        ...names.filter(id => items.indexOf(id) === -1).filter(key => prefs[key + '-menuitem'] === false)
+      ]) {
+        chrome.contextMenus.create({
+          contexts: ['action'],
+          id,
+          title: await dictionary(id),
+          parentId: 'other-services'
+        }, () => chrome.runtime.lastError && console.warn(chrome.runtime.lastError.message));
+      }
+    }
+  };
+  return () => {
+    chain = chain.catch(() => {}).then(build).catch(e => console.warn(e));
+    return chain;
+  };
+})();
 {
   const once = () => {
     if (once.done) {
