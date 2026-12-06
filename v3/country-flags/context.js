@@ -347,22 +347,31 @@ chrome.action.onClicked.addListener(async tab => {
           });
         }
         else {
-          const win = await chrome.windows.getCurrent();
+          // this callback escapes the try/catch of the listener, so every
+          // awaited call in this branch (windows.create included) must be
+          // observed here, like the copy branch above
+          try {
+            const win = await chrome.windows.getCurrent();
 
-          const prefs = await chrome.storage.local.get({
-            'window.width': 300,
-            'window.height': 400,
-            'window.left': win.left + Math.round((win.width - 300) / 2),
-            'window.top': win.top + Math.round((win.height - 400) / 2)
-          });
-          chrome.windows.create({
-            url: 'data/alert/index.html?msg=' + encodeURIComponent(s),
-            width: prefs['window.width'],
-            height: prefs['window.height'],
-            left: prefs['window.left'],
-            top: prefs['window.top'],
-            type: 'popup'
-          });
+            const prefs = await chrome.storage.local.get({
+              'window.width': 300,
+              'window.height': 400,
+              'window.left': win.left + Math.round((win.width - 300) / 2),
+              'window.top': win.top + Math.round((win.height - 400) / 2)
+            });
+            await chrome.windows.create({
+              url: 'data/alert/index.html?msg=' + encodeURIComponent(s),
+              width: prefs['window.width'],
+              height: prefs['window.height'],
+              left: prefs['window.left'],
+              top: prefs['window.top'],
+              type: 'popup'
+            });
+          }
+          catch (e) {
+            console.error(e);
+            utils.notify(e);
+          }
         }
       });
     }
