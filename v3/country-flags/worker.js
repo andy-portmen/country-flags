@@ -278,11 +278,15 @@ const resolve = (tabId, ip, tab, reason) => {
         });
       }
       if (country) {
+        // a successful answer supersedes a previous failure of the same
+        // lookup; the stale error must not keep the error icon on display
         if (top) {
           t.country = country;
+          delete t.error;
         }
         matches.forEach(frame => {
           frame.country = country;
+          delete frame.error;
         });
       }
       return t;
@@ -391,6 +395,11 @@ const onResponseStarted = async d => {
         t.frames = {};
         t.timeStamp = timeStamp;
         t.statusLine = statusLine;
+        // the kept record is trusted as-is: adopt the URL of the new
+        // document and drop a leftover error of a previous failed lookup
+        // (no new lookup runs for a refreshed record)
+        t.url = url;
+        delete t.error;
         t.gen = (t.gen || 0) + 1;
         return t;
       }
