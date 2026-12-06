@@ -1,23 +1,38 @@
 const utils = {};
-utils.isPrivate = ip => ip === '::1' ||
-    ip === 'localhost' ||
-    ip === 'd0::11' ||
-    ip === '0.0.0.0' ||
-    ip.match(utils.isPrivate.rs[0]) !== null ||
-    ip.match(utils.isPrivate.rs[1]) !== null ||
-    ip.match(utils.isPrivate.rs[2]) !== null ||
-    ip.match(utils.isPrivate.rs[3]) !== null ||
-    ip.match(utils.isPrivate.rs[4]) !== null ||
-    ip.match(utils.isPrivate.rs[5]) !== null ||
-    ip.match(utils.isPrivate.rs[6]) !== null;
-utils.isPrivate.rs = [
-  /^10\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})/,
-  /^192\.168\.([0-9]{1,3})\.([0-9]{1,3})/,
-  /^172\.(1[6-9]|2\d|3[0-1])\.([0-9]{1,3})\.([0-9]{1,3})/,
-  /^127\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})/,
-  /^169\.254\.([0-9]{1,3})\.([0-9]{1,3})/,
-  /^fc00:/,
-  /^fe80:/
+utils.isPrivate = ip => {
+  if (typeof ip !== 'string') {
+    return false;
+  }
+  // URL hostnames arrive bracketed; strip the brackets before parsing
+  const s = ip.trim().replace(/^\[/, '').replace(/\]$/, '');
+  if (/^localhost$/i.test(s) || s.toLowerCase().endsWith('.localhost')) {
+    return true;
+  }
+  try {
+    let addr = ipaddr.parse(s);
+    // normalize IPv4-mapped IPv6 to plain IPv4 before classifying
+    if (addr.kind() === 'ipv6' && addr.range() === 'ipv4Mapped') {
+      addr = addr.toIPv4Address();
+    }
+    return utils.isPrivate.NON_PUBLIC.includes(addr.range());
+  }
+  catch (e) {
+    return false; // hostnames and malformed input are not private IPs
+  }
+};
+// ipaddr.js range names that must never be treated as public; everything
+// else (unicast, teredo, 6to4, ...) goes through the geo lookup
+utils.isPrivate.NON_PUBLIC = [
+  'unspecified',
+  'broadcast',
+  'multicast',
+  'linkLocal',
+  'loopback',
+  'private',
+  'reserved',
+  'carrierGradeNat',
+  'uniqueLocal',
+  'deprecatedSiteLocal'
 ];
 
 utils.notify = e => chrome.notifications.create({
