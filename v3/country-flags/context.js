@@ -88,11 +88,14 @@ const contexts = (() => {
   };
 })();
 /* Users who saved the options page at least once keep every service URL in
-   storage.local, so updated defaults in services.js never reach them. Stored
-   values that still match a retired default exactly are dropped (dead
-   services) or rewritten (redirected ones); anything the user customized no
-   longer matches and stays untouched. The run is idempotent, so repeating it
-   on every install/update is safe. */
+   storage.local, so updated defaults in services.js never reach them.
+   Redirected services are rewritten to the new default only when the stored
+   value still matches the retired one exactly; anything the user customized
+   no longer matches and stays untouched. Dead services are dropped
+   unconditionally (URL and menu-item flag): once a service is removed from
+   services.js nothing can reference its stored values anymore, so removing
+   them is cleanup rather than data loss. The run is idempotent, so repeating
+   it on every install/update is safe. */
 const retireDefaults = async () => {
   const retired = new Map([
     // dead services: remove the stored URL and its menu-item flag
