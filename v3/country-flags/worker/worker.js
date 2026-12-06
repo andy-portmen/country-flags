@@ -2,7 +2,7 @@
 
 {
   const jGeoIPs = [];
-  const GeoIP = require('jgeoip');
+  const GeoIP = self.geoip;
   // https://github.com/andy-portmen/country-flags/issues/13
   // The response of this URL is not trusted; it is validated before it is
   // used and before it is stored in the cache
@@ -14,31 +14,25 @@
   // IPv4 and IPv6) to make sure the file is actually usable before it is
   // assigned to a slot or stored in the cache. Returns a ready instance
   // or throws.
-  const validate = (index, buffer) => {
-    require.files[index] = buffer;
-    try {
-      const geo = new GeoIP(index);
-      const {
-        binary_format_major_version,
-        node_count,
-        searchTreeSection,
-        database_type
-      } = geo.getMetadata();
-      if (binary_format_major_version !== 2 || !node_count ||
-        searchTreeSection + 16 >= buffer.byteLength ||
-        !String(database_type).startsWith('GeoLite2-Country')) {
-        throw Error('unexpected database metadata');
-      }
-      const probe = geo.getRecord('8.8.8.8');
-      if (!probe || !/^[A-Z]{2}$/.test((probe.country || {}).iso_code || '')) {
-        throw Error('database returned an invalid record');
-      }
-      geo.getRecord('2001:4860:4860::8888'); // the IPv6 path must not throw
-      return geo;
+  const validate = buffer => {
+    const geo = new GeoIP(buffer);
+    const {
+      binary_format_major_version,
+      node_count,
+      searchTreeSection,
+      database_type
+    } = geo.getMetadata();
+    if (binary_format_major_version !== 2 || !node_count ||
+      searchTreeSection + 16 >= buffer.byteLength ||
+      !String(database_type).startsWith('GeoLite2-Country')) {
+      throw Error('unexpected database metadata');
     }
-    finally {
-      delete require.files[index];
+    const probe = geo.getRecord('8.8.8.8');
+    if (!probe || !/^[A-Z]{2}$/.test((probe.country || {}).iso_code || '')) {
+      throw Error('database returned an invalid record');
     }
+    geo.getRecord('2001:4860:4860::8888'); // the IPv6 path must not throw
+    return geo;
   };
 
   // a cache that cannot store anything, when the "caches" API is missing
@@ -88,7 +82,7 @@
       try {
         const r = await fetch('/data/assets/GeoLite2-Country-Old.db');
         if (r.ok) {
-          jGeoIPs[1] = validate(1, await r.arrayBuffer());
+          jGeoIPs[1] = validate(await r.arrayBuffer());
         }
         else {
           throw Error('response is not ok ' + r.status);
@@ -129,7 +123,7 @@
     const response = await cache.match(m);
     if (response) {
       try {
-        jGeoIPs[0] = validate(0, await response.arrayBuffer());
+        jGeoIPs[0] = validate(await response.arrayBuffer());
         cached = true;
       }
       catch (e) {
@@ -142,7 +136,7 @@
       try {
         const r = await fetch('/data/assets/GeoLite2-Country.db');
         if (r.ok) {
-          jGeoIPs[0] = validate(0, await r.arrayBuffer());
+          jGeoIPs[0] = validate(await r.arrayBuffer());
         }
         else {
           throw Error('response is not ok ' + r.status);
@@ -161,7 +155,6 @@
       await loadOld();
     }
 
-    require.files = [];
     if (jGeoIPs[0] || jGeoIPs[1]) {
       isLoaded = true;
       requests.forEach(([data, c]) => self.perform(data, c));
@@ -179,7 +172,7 @@
         const r = await fetch(m);
         if (r.ok) {
           const buffer = await r.arrayBuffer();
-          const geo = validate(0, buffer);
+          const geo = validate(buffer);
           await cache.put(m, new Response(buffer));
           console.info('new GeoLite2-Country.db', m);
           jGeoIPs[0] = geo;

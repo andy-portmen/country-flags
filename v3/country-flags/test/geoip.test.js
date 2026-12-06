@@ -9,7 +9,7 @@
 //   3. without a current database the old database is loaded eagerly and
 //      serves as the primary
 //   4. the on-demand load can run next to the background download of the
-//      current database (separate require.files slots)
+//      current database (separate database instances)
 //   5. without any usable database the queued lookups receive the error
 const fs = require('fs');
 const path = require('path');
@@ -49,8 +49,8 @@ class Response {
   }
 }
 
-// boot a fresh service-worker-like realm: the three scripts of the
-// background page are evaluated in one context (require.js goes first,
+// boot a fresh service-worker-like realm: the two scripts of the
+// background page are evaluated in one context (mmdb.js goes first,
 // like importScripts does) with stubbed fetch/caches. `serve` answers a
 // fetch URL with a response object; an unmatched URL answers with a 404.
 // Returns the lookup helper plus the fetches of the old database and the
@@ -87,7 +87,7 @@ const boot = serve => {
   };
   sandbox.self = sandbox;
   vm.createContext(sandbox);
-  for (const name of ['worker/require.js', 'worker/vendor/jgeoip.js', 'worker/worker.js']) {
+  for (const name of ['worker/mmdb.js', 'worker/worker.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, name), 'utf8'), sandbox, {filename: name});
   }
   const lookup = data => new Promise(resolve => sandbox.perform(data, resolve));
@@ -147,7 +147,7 @@ const boot = serve => {
 
   // 3. the background download (old content here, so it is telling)
   //    replaces slot 0 while the on-demand load of the fallback runs next
-  //    to it; both validations use separate require.files slots
+  //    to it; both validations use separate database instances
   {
     const {oldFetches, lookup} = boot(url => {
       if (url.startsWith('https')) {

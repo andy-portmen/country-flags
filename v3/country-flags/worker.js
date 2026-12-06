@@ -1,10 +1,8 @@
 /* global importScripts, utils, countries  */
 
 if (typeof importScripts !== 'undefined') {
-  // ipaddr.js goes first: require.js introduces a global "module" that its
-  // UMD wrapper would otherwise mistake for a CommonJS environment
   importScripts('worker/vendor/ipaddr.js', 'worker/utils.js', 'worker/countries.js');
-  importScripts('worker/require.js', 'worker/vendor/jgeoip.js', 'worker/worker.js');
+  importScripts('worker/mmdb.js', 'worker/worker.js');
   importScripts('existing.js');
   importScripts('services.js', 'context.js');
   importScripts('cache.js');
