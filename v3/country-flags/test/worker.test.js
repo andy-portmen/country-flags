@@ -39,6 +39,11 @@ const boot = () => {
   const icons = [];
   const titles = [];
   const performCalls = [];
+  // the 5s backstop timer of xDNS is queued here; a test releases it via
+  // tick() to emulate the passage of real time
+  const timers = new Set();
+  // the probe URLs requested by xDNS
+  const probes = [];
   let answer = () => ({country: {iso_code: 'US'}});
   // chrome.runtime.sendNativeMessage stub; every call is recorded and its
   // completion callback is queued, so tests decide when (and with which
@@ -137,12 +142,32 @@ const boot = () => {
       error: console.error
     },
     // the display-delay timer fires immediately so that the icon and the
-    // title of a record change are observable right after the event
-    setTimeout: fn => fn(),
-    clearTimeout: () => {},
+    // title of a record change are observable right after the event; only
+    // the 5s backstop of xDNS is queued for the test to release via tick()
+    setTimeout: (fn, ms) => {
+      if (ms === 5000) {
+        timers.add(fn);
+        return fn;
+      }
+      return fn();
+    },
+    clearTimeout: fn => timers.delete(fn),
     navigator: {webdriver: true},
     // worker.js parses the URL of every event; vm contexts ship no URL
     URL,
+    // the probe request of xDNS; the answer itself always arrives through
+    // the webRequest event of the probe, so a resolved promise is all the
+    // probe needs to be in flight
+    fetch: url => {
+      probes.push(url);
+      return Promise.resolve({});
+    },
+    AbortController: class {
+      constructor() {
+        this.signal = {};
+      }
+      abort() {}
+    },
     // the test IPs are public; isPrivate only needs a non-matching range
     ipaddr: {
       parse: () => ({
@@ -212,6 +237,19 @@ const boot = () => {
     navEvents.listeners[0](d);
     await settle();
   };
+  // the probe listener is the second onResponseStarted registration (the
+  // first one is the regular observer) and exists once xDNS is in flight
+  const fireProbe = async d => {
+    events.listeners[1](d);
+    await settle();
+  };
+  // fire every queued 5s timer; a settling timer removes itself first, so
+  // no double delivery is possible
+  const tick = () => {
+    const fns = [...timers];
+    timers.clear();
+    fns.forEach(fn => fn());
+  };
   const record = tabId => session.get('tab-' + tabId);
   // answer the oldest queued native call; `lastError` emulates the
   // callback-form failure delivery
@@ -226,6 +264,8 @@ const boot = () => {
   return {
     fire,
     fireCommit,
+    fireProbe,
+    tick,
     settle,
     record,
     icons,
@@ -233,6 +273,12 @@ const boot = () => {
     performCalls,
     local: localStore,
     native,
+    probes,
+    events: {
+      get listeners() {
+        return events.listeners;
+      }
+    },
     session: {
       hold: () => gate.hold(),
       release: () => gate.release()
@@ -461,6 +507,66 @@ const MAIN = {
     check('the uncommitted navigation dedups against webRequest', env.native.calls.length, 0);
     check('the webRequest record is not replaced', tab && tab.gen, 1);
     check('the webRequest timestamp is not replaced', tab && tab.timeStamp, 1000);
+  }
+
+  // 7. the xDNS probe must not settle on a response event without an ip: a
+  //    socket-less response (disk cache, a service worker) would resolve
+  //    "successfully" and then silently no-op inside onResponseStarted,
+  //    leaving the tab with neither an IP nor an error state. The lookup
+  //    stays pending instead and the next event with a real ip completes it
+  {
+    const env = boot();
+    const commit = env.fireCommit({
+      tabId: 1,
+      url: 'https://example.com/',
+      frameId: 0,
+      timeStamp: 1000
+    });
+    await env.settle();
+    check('the probe requests the origin root', env.probes[0], 'https://example.com/');
+    await env.fireProbe({
+      url: 'https://example.com/',
+      type: 'xmlhttprequest',
+      ip: '',
+      statusLine: 'HTTP/1.1 200 OK'
+    });
+    check('the empty-ip event does not resolve the lookup', env.record(1), undefined);
+    check('the empty-ip event keeps the probe listener registered', env.events.listeners.length, 2);
+    await env.fireProbe({
+      url: 'https://example.com/',
+      type: 'xmlhttprequest',
+      ip: '1.2.3.4',
+      statusLine: 'HTTP/1.1 200 OK'
+    });
+    await commit;
+    const tab = env.record(1);
+    check('the lookup completes on the event with an ip', tab && tab.ip, '1.2.3.4');
+    check('the completed lookup carries the country', tab && tab.country, 'US');
+  }
+
+  // 8. a probe that never reports an ip is reported as a failure through
+  //    the backstop timeout instead of staying silent forever
+  {
+    const env = boot();
+    const commit = env.fireCommit({
+      tabId: 1,
+      url: 'https://example.com/',
+      frameId: 0,
+      timeStamp: 1000
+    });
+    await env.settle();
+    await env.fireProbe({
+      url: 'https://example.com/',
+      type: 'xmlhttprequest',
+      ip: '',
+      statusLine: 'HTTP/1.1 200 OK'
+    });
+    env.tick();
+    await env.settle();
+    await commit;
+    const tab = env.record(1);
+    check('the IP-less probe times out into an error record', tab && tab.error, 'timeout');
+    check('the timed-out lookup releases the probe listener', env.events.listeners.length, 1);
   }
 
   console.log(`${total - failed}/${total} passed`);

@@ -578,7 +578,17 @@ const xDNS = href => new Promise((resolve, reject) => {
       });
     }
   };
-  const init = d => done(d);
+  const init = d => {
+    // a socket-less response (disk cache, a service worker, ...) reports
+    // no ip; settling on it would resolve "successfully" and then silently
+    // no-op inside onResponseStarted, leaving the tab with neither an IP
+    // nor an error state. Such an event is ignored instead, the listener
+    // stays registered and the 5s timeout remains the backstop that turns
+    // an IP-less probe into the regular rejected path
+    if (d.ip) {
+      done(d);
+    }
+  };
   const id = setTimeout(() => done(null, Error('timeout')), 5000);
   chrome.webRequest.onResponseStarted.addListener(init, {
     urls: [probeUrl],
