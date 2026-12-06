@@ -82,7 +82,9 @@ const update = (tabId, reason, tab) => {
         32: '/data/icons/error/32.png',
         48: '/data/icons/error/48.png'
       };
-      title += utils.translate('bgErr') + ': ' + tab.error || utils.translate('bgErr1');
+      title += tab.error
+        ? `${utils.translate('bgErr')}${tab.error}`
+        : utils.translate('bgErr1');
     }
     else if (country === 'private') {
       path = {
