@@ -159,7 +159,7 @@
         "message": "動作"
     },
     "optionsLClickType1": {
-        "message": "開啟 IP 或主機服務"
+        "message": "開啟 IP 服務（主機作為備用）"
     },
     "optionsLClickType2": {
         "message": "開啟選項頁面"
@@ -169,6 +169,9 @@
     },
     "optionsLClickType4": {
         "message": "複製工具提示文字"
+    },
+    "optionsLClickType5": {
+        "message": "開啟主機服務"
     },
     "optionsIP": {
         "message": "IP 實用工具"

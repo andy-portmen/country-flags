@@ -162,7 +162,7 @@
         "message": "Action"
     },
     "optionsLClickType1": {
-        "message": "Open IP or Host Service"
+        "message": "Open IP Service (Host as fallback)"
     },
     "optionsLClickType2": {
         "message": "Open Options Page"
@@ -172,6 +172,9 @@
     },
     "optionsLClickType4": {
         "message": "Copy Tooltip Text"
+    },
+    "optionsLClickType5": {
+        "message": "Open Host Service"
     },
     "optionsIP": {
         "message": "IP utility"

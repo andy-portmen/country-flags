@@ -209,7 +209,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 /* left click */
 chrome.action.onClicked.addListener(async tab => {
   const prefs = await chrome.storage.local.get({
-    'page-action-type': 'ip-host',
+    'page-action-type': 'host',
     'ip': 'http://www.tcpiputils.com/browse/ip-address/[ip]',
     'host': 'https://webbrowsertools.com/whois-lookup?query=[host]'
   });
@@ -221,21 +221,13 @@ chrome.action.onClicked.addListener(async tab => {
         return;
       }
 
-      const ip = obj.ip;
-      const hostname = (new URL(tab.url)).hostname;
-
-      if (hostname) {
-        const url = replace(prefs.host, tab, obj);
-        open(url, tab);
-      }
-      else if (obj && ip) {
-        const url = replace(prefs.ip, tab, obj);
-        open(url, tab);
-      }
-      else {
-        const url = replace(prefs.host, tab, obj);
-        open(url, tab);
-      }
+      // IP has priority; the host service is the fallback
+      const url = replace(obj.ip ? prefs.ip : prefs.host, tab, obj);
+      open(url, tab);
+    }
+    else if (prefs['page-action-type'] === 'host') {
+      const url = replace(prefs.host, tab, await pp.get(tab.id));
+      open(url, tab);
     }
     else if (prefs['page-action-type'] === 'options-page') {
       chrome.runtime.openOptionsPage();

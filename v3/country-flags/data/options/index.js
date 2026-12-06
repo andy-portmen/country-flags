@@ -111,7 +111,7 @@ function restore() {
     'custom-cmd-5-title': '',
     'custom-command': '',
     'display-delay': 0.2,
-    'page-action-type': 'ip-host'
+    'page-action-type': 'host'
   }, services.urls), prefs => {
     Object.entries(prefs).forEach(([key, value]) => document.getElementById(key).value = value);
   });

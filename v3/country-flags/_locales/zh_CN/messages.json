@@ -942,7 +942,7 @@
       "message": "动作"
    },
    "optionsLClickType1": {
-      "message": "打开IP或主机服务"
+      "message": "打开IP服务（主机作为备用）"
    },
    "optionsLClickType2": {
       "message": "打开【选项】页面"
@@ -952,6 +952,9 @@
    },
    "optionsLClickType4": {
       "message": "复制提示信息"
+   },
+   "optionsLClickType5": {
+      "message": "打开主机服务"
    },
    "optionsMSG": {
       "message": "配置已保存。"
