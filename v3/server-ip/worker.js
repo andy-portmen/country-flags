@@ -131,6 +131,19 @@ const stripHash = u => {
   }
 };
 
+// only http(s) documents have a server to resolve; local pages (chrome://,
+// about:, file://, ...) are skipped outright: they have no IP and fetch()
+// cannot even load their URLs
+const isHTTP = url => {
+  try {
+    const {protocol} = new URL(url);
+    return protocol === 'http:' || protocol === 'https:';
+  }
+  catch (e) {
+    return false;
+  }
+};
+
 const resolve = (data, url, tabId) => {
   // a slow resolution must not leak into the next document of this tab;
   // revalidate the tab's current URL before touching anything
@@ -408,7 +421,7 @@ chrome.runtime.onMessage.addListener((request, sender) => {
         ip: entry.ip
       }, data => resolve(data, entry.url, tabId));
     }
-    else if (url) {
+    else if (url && isHTTP(url)) {
       // no usable cache entry; or the main-frame event had no IP (e.g. the
       // page came from a service worker or cache)
       chrome.storage.local.get({
