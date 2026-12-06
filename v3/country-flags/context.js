@@ -186,7 +186,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
   catch (e) {
     console.warn(e);
-    utils.translate('bgErr4').then(utils.notify);
+    utils.notify(utils.translate('bgErr4'));
   }
 });
 
