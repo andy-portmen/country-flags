@@ -2,7 +2,6 @@
    "appDesc": {
       "message": "显示网站服务器位置的国旗、Whois 和地理信息"
    },
-
    "bgArchive": {
       "message": "互联网档案馆：自由的万能的访问存档网页"
    },
@@ -42,9 +41,6 @@
    "bgErr2": {
       "message": "不能解析IP地址"
    },
-   "bgErr3": {
-      "message": "不能复制到粘贴板"
-   },
    "bgErr4": {
       "message": "找不到此选项卡的 IP 地址。 [刷新](F5)可能有帮助！"
    },
@@ -52,16 +48,14 @@
       "message": "连接的站点"
    },
    "bgFromCache": {
-      "message": ">>> 可能从缓存中加载 \u003C\u003C\u003C"
+      "message": ">>> 可能从缓存中加载 <<<"
    },
    "bgGoogle": {
       "message": "使用 Google 搜索此域名"
    },
-
    "bgGoogletranslate": {
       "message": "Google 翻译: 免费的翻译服务"
    },
-
    "bgHost": {
       "message": "主机名称"
    },
@@ -76,12 +70,6 @@
    },
    "bgMSG1": {
       "message": "服务器是一个私有IP地址。 请尝试启用【选项】中【使用操作系统的本地 DNS 解析器】绕过SOCK代理服务器"
-   },
-   "bgMSG2": {
-      "message": "IP地址已存放在粘贴板中"
-   },
-   "bgMSG3": {
-      "message": "Whois信息已存放在粘贴板中"
    },
    "bgNetcraft": {
       "message": "Netcraft：提供互联网安全服务，包括反欺诈和反网络钓鱼服务"
@@ -878,7 +866,6 @@
    "country_private": {
       "message": "私有IP地址"
    },
-
    "optionsArchive": {
       "message": "互联网档案馆"
    },
@@ -903,11 +890,9 @@
    "optionsGoogle": {
       "message": "Google"
    },
-
    "optionsGoogletranslate": {
       "message": "Google 翻译"
    },
-
    "optionsHost": {
       "message": "Host实用工具"
    },
@@ -995,9 +980,6 @@
    "optionsRClick": {
       "message": "右键单击"
    },
-   "optionsRClickURL": {
-      "message": "服务网址（只能显示 5 个服务）"
-   },
    "optionsResetButton": {
       "message": "恢复出厂设置"
    },
@@ -1018,12 +1000,6 @@
    },
    "optionsTrace": {
       "message": "路由跟踪"
-   },
-   "optionsURL": {
-      "message": "服务网址（IP拥有高优先级）"
-   },
-   "optionsUseSVG": {
-      "message": "当设备的像素比大于一时使用 SVG 标志图标（仅限 Firefox）"
    },
    "optionsVirustotal": {
       "message": "Virustotal 扫描"
@@ -1052,22 +1028,101 @@
    "optionsWolframalpha": {
       "message": "Wolfram|Alpha"
    },
-    "optionsImportButton": {
-        "message": "导入设置"
-    },
-    "optionsExportButton": {
-        "message": "导出设置"
-    },
-    "optionsMoveHandle": {
-        "message": "重新排序（使用上下方向键）"
-    },
-    "optionsResetHint": {
-        "message": "双击以重置！"
-    },
-    "optionsNativeTab": {
-        "message": "原生 DNS"
-    },
-    "optionsTabs": {
-        "message": "设置分区"
-    }
+   "optionsImportButton": {
+      "message": "导入设置"
+   },
+   "optionsExportButton": {
+      "message": "导出设置"
+   },
+   "optionsMoveHandle": {
+      "message": "重新排序（使用上下方向键）"
+   },
+   "optionsResetHint": {
+      "message": "双击以重置！"
+   },
+   "optionsNativeTab": {
+      "message": "原生 DNS"
+   },
+   "optionsTabs": {
+      "message": "设置分区"
+   },
+   "bgStatusLine": {
+      "message": "状态行"
+   },
+   "bgUnknown": {
+      "message": "未知"
+   },
+   "continent_AF": {
+      "message": "非洲"
+   },
+   "continent_AN": {
+      "message": "南极洲"
+   },
+   "continent_AS": {
+      "message": "亚洲"
+   },
+   "continent_NA": {
+      "message": "北美洲"
+   },
+   "continent_OC": {
+      "message": "大洋洲"
+   },
+   "continent_SA": {
+      "message": "南美洲"
+   },
+   "country_A1": {
+      "message": "匿名代理"
+   },
+   "country_A2": {
+      "message": "卫星网络提供商"
+   },
+   "country_AP": {
+      "message": "亚太地区"
+   },
+   "country_BQ": {
+      "message": "博纳尔、圣尤斯特歇斯和萨巴"
+   },
+   "country_CW": {
+      "message": "库拉索"
+   },
+   "country_IC": {
+      "message": "加那利群岛"
+   },
+   "country_O1": {
+      "message": "其他国家"
+   },
+   "country_SS": {
+      "message": "南苏丹"
+   },
+   "country_SX": {
+      "message": "荷属圣马丁"
+   },
+   "country_XK": {
+      "message": "科索沃"
+   },
+   "optionsImportEmpty": {
+      "message": "文件中没有可导入的设置。"
+   },
+   "optionsImportInvalid": {
+      "message": "所选文件不包含有效的设置。"
+   },
+   "optionsImportKey": {
+      "message": "“$KEY$”的值无效。未导入任何内容。",
+      "placeholders": {
+         "key": {
+            "content": "$1"
+         }
+      }
+   },
+   "optionsImportSensitive": {
+      "message": "设置文件请求导入以下安全敏感设置：\n\n$LIST$\n\n是否导入？",
+      "placeholders": {
+         "list": {
+            "content": "$1"
+         }
+      }
+   },
+   "optionsImportSize": {
+      "message": "文件过大。允许的最大大小为 1MB。"
+   }
 }

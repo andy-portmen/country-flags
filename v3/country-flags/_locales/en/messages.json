@@ -41,13 +41,9 @@
     "bgErr2": {
         "message": "Cannot resolve the IP"
     },
-    "bgErr3": {
-        "message": "Cannot copy to the clipboard"
-    },
     "bgErr4": {
         "message": "Cannot find IP address for this tab. Refresh may help!"
     },
-
     "bgHost": {
         "message": "Host"
     },
@@ -59,12 +55,6 @@
     },
     "bgMSG1": {
         "message": "The server is on your private network. Use native integration to bypass SOCK5 server"
-    },
-    "bgMSG2": {
-        "message": "IP address is stored to the clipboard"
-    },
-    "bgMSG3": {
-        "message": "Whois details are stored to the clipboard"
     },
     "bgPing": {
         "message": "Ping: Test the reachability of this website"
@@ -81,7 +71,6 @@
     "bgWHOIS": {
         "message": "Whois Lookup: Find the registration and delegation of a domain name"
     },
-
     "bgWOT": {
         "message": "WOT Scorecard: Website reputation ratings"
     },
@@ -94,7 +83,6 @@
     "bgGoogletranslate": {
         "message": "Google Translate: Free service instantly translates words, phrases, and web pages"
     },
-
     "bgWikipediadomain": {
         "message": "Wikipedia: Domain search"
     },
@@ -144,7 +132,7 @@
         "message": "Options page :: Country Flags & IP Whois"
     },
     "optionsKeywords": {
-       "message": "Supported keywords: [lang]: browser language code (e.g.: en-US, ro, de), [url]: actual URL, [enurl]: encodes URL with encodeURIComponent, [host]: hostname, [curl]: Clean URL. URLs without any parameters, [ip]: IP address of the server"
+        "message": "Supported keywords: [lang]: browser language code (e.g.: en-US, ro, de), [url]: actual URL, [enurl]: encodes URL with encodeURIComponent, [host]: hostname, [curl]: Clean URL. URLs without any parameters, [ip]: IP address of the server"
     },
     "optionsLClick": {
         "message": "Left Click"
@@ -176,12 +164,6 @@
     "optionsIP": {
         "message": "IP utility"
     },
-    "optionsURL": {
-        "message": "Service URL (IP has higher priority)"
-    },
-    "optionsRClickURL": {
-        "message": "Service URL (only 5 services will be visible)"
-    },
     "optionsWhatIsMyIP": {
         "message": "What is my IP"
     },
@@ -206,8 +188,6 @@
     "optionsWHOIS": {
         "message": "Whois Lookup"
     },
-
-
     "optionsWOT": {
         "message": "WOT Scorecard"
     },
@@ -220,7 +200,6 @@
     "optionsGoogletranslate": {
         "message": "Google Translate"
     },
-
     "optionsWikipediadomain": {
         "message": "Wikipedia: Domain"
     },
@@ -262,9 +241,6 @@
     },
     "optionsNextTo": {
         "message": "Open tabs next to the active"
-    },
-    "optionsUseSVG": {
-        "message": "Use SVG flag icons when the device's pixel ratio is greater than one (Firefox Only)"
     },
     "optionsFAQs": {
         "message": "Open FAQs page on updates"
@@ -478,7 +454,7 @@
         "message": "Central African Republic"
     },
     "country_TD": {
-      "message": "Chad"
+        "message": "Chad"
     },
     "country_CL": {
         "message": "Chile"

@@ -32,13 +32,9 @@
     "bgErr2": {
         "message": "Kann IP nicht auflösen"
     },
-    "bgErr3": {
-        "message": "Kann auf dieser Seite nicht in die Zwischenablage kopieren!"
-    },
     "bgErr4": {
         "message": "Kann die IP-Adresse für diesen Tab nicht ermitteln. Neuladen könnte helfen."
     },
-
     "bgHost": {
         "message": "Host"
     },
@@ -47,9 +43,6 @@
     },
     "bgMSG1": {
         "message": "Server ist im lokalen Netzwerk"
-    },
-    "bgMSG2": {
-        "message": "IP-Adresse in die Zwischenablage kopiert"
     },
     "bgPing": {
         "message": "Ping: die Erreichbarkeit der Webseite prüfen"
@@ -69,7 +62,6 @@
     "bgWHOIS": {
         "message": "Whois nachschlagen: Die Registrierung und Delegation einer Domain herausfinden"
     },
-
     "bgWOT": {
         "message": "WOT Scorecard: Webseiten-Reputationsbewertungen"
     },
@@ -82,7 +74,6 @@
     "bgGoogletranslate": {
         "message": "Google Translate: Kostenlos Wörter, Sätze oder ganze Webseiten übersetzen"
     },
-
     "bgWikipediadomain": {
         "message": "Wikipedia: Domain-Suche"
     },
@@ -131,12 +122,6 @@
     "optionsIP": {
         "message": "IP Dienstprogramm"
     },
-    "optionsURL": {
-        "message": "Dienst URL (IP hat höhere Priorität)"
-    },
-    "optionsRClickURL": {
-        "message": "Dienst URL (nur 5 Dienste sind sichtbar)"    
-    },
     "optionsSSL": {
         "message": "SSL Checker"
     },
@@ -155,8 +140,6 @@
     "optionsWHOIS": {
         "message": "Whois nachschlagen"
     },
-
-
     "optionsWOT": {
         "message": "WOT Scorecard"
     },
@@ -169,7 +152,6 @@
     "optionsGoogletranslate": {
         "message": "Google Translate"
     },
-
     "optionsWikipediadomain": {
         "message": "Wikipedia: Domain"
     },
@@ -230,7 +212,7 @@
     "optionsSaveButton": {
         "message": "Speichern"
     },
-     "optionsDonationButton": {
+    "optionsDonationButton": {
         "message": "Entwicklung unterstützen"
     },
     "optionsMSG": {
@@ -243,128 +225,128 @@
         "message": "Einen nativen Befehl ausführen, nachdem die IP aufgelöst wurde. Es wird entweder der \"stdout\" oder der \"stderr\" String an den Tooltip des Symbolleistenknopfes angehängt. Beispiel: \"host [ip]\". Verfügbare Schlüsselworte: [ip], [host], und [url]. Achtung: dieser Befehl wird für jeden Tab nach jedem Laden ausgeführt."
     },
     "country_AF": {
-            "message": "Afghanistan"
-        },
+        "message": "Afghanistan"
+    },
     "country_AX": {
-            "message": "Aland Inseln"
-        },
+        "message": "Aland Inseln"
+    },
     "country_AL": {
-            "message": "Albanien"
-        },
+        "message": "Albanien"
+    },
     "country_DZ": {
-            "message": "Algerien"
-        },
+        "message": "Algerien"
+    },
     "country_AS": {
-            "message": "Amerikanisch-Samoa"
-        },
+        "message": "Amerikanisch-Samoa"
+    },
     "country_AD": {
-            "message": "Andorra"
-        },
+        "message": "Andorra"
+    },
     "country_AO": {
-            "message": "Angola"
-        },
+        "message": "Angola"
+    },
     "country_AI": {
-            "message": "Anguilla"
-        },
+        "message": "Anguilla"
+    },
     "country_AQ": {
-            "message": "Antarktis"
-        },
+        "message": "Antarktis"
+    },
     "country_AG": {
-            "message": "Antigua und Barbuda"
-        },
+        "message": "Antigua und Barbuda"
+    },
     "country_AR": {
-            "message": "Argentinien"
-        },
+        "message": "Argentinien"
+    },
     "country_AM": {
-            "message": "Armenien"
-        },
+        "message": "Armenien"
+    },
     "country_AW": {
-            "message": "Aruba"
-        },
+        "message": "Aruba"
+    },
     "country_AU": {
-            "message": "Australien"
-        },
+        "message": "Australien"
+    },
     "country_AT": {
-            "message": "Österreich"
-        },
+        "message": "Österreich"
+    },
     "country_AZ": {
-            "message": "Aserbaidschan"
-        },
+        "message": "Aserbaidschan"
+    },
     "country_BS": {
-            "message": "Bahamas"
-        },
+        "message": "Bahamas"
+    },
     "country_BH": {
-            "message": "Bahrain"
-        },
+        "message": "Bahrain"
+    },
     "country_BD": {
-            "message": "Bangladesh"
-        },
+        "message": "Bangladesh"
+    },
     "country_BB": {
-            "message": "Barbados"
-        },
+        "message": "Barbados"
+    },
     "country_BY": {
-            "message": "Weißrussland"
-        },
+        "message": "Weißrussland"
+    },
     "country_BE": {
-            "message": "Belgien"
-        },
+        "message": "Belgien"
+    },
     "country_BZ": {
-            "message": "Belize"
-        },
+        "message": "Belize"
+    },
     "country_BJ": {
-            "message": "Benin"
-        },
+        "message": "Benin"
+    },
     "country_BM": {
-            "message": "Bermuda"
-        },
+        "message": "Bermuda"
+    },
     "country_BT": {
-            "message": "Bhutan"
-        },
+        "message": "Bhutan"
+    },
     "country_BO": {
-            "message": "Bolivien"
-        },
+        "message": "Bolivien"
+    },
     "country_BA": {
-            "message": "Bosnien und Herzegowina"
-        },
+        "message": "Bosnien und Herzegowina"
+    },
     "country_BW": {
-            "message": "Botswana"
-        },
+        "message": "Botswana"
+    },
     "country_BV": {
-            "message": "Bouvet-Insel"
-        },
+        "message": "Bouvet-Insel"
+    },
     "country_BR": {
-            "message": "Brasilien"
-        },
+        "message": "Brasilien"
+    },
     "country_IO": {
-            "message": "Britisches Territorium im Indischen Ozean"
-        },
+        "message": "Britisches Territorium im Indischen Ozean"
+    },
     "country_BN": {
-            "message": "Brunei Darussalam"
-        },
+        "message": "Brunei Darussalam"
+    },
     "country_BG": {
-            "message": "Bulgarien"
-        },
+        "message": "Bulgarien"
+    },
     "country_BF": {
-            "message": "Burkina Faso"
-        },
+        "message": "Burkina Faso"
+    },
     "country_BI": {
-            "message": "Burundi"
-        },
+        "message": "Burundi"
+    },
     "country_KH": {
-            "message": "Kambodscha"
-        },
+        "message": "Kambodscha"
+    },
     "country_CM": {
-            "message": "Kamerun"
-        },
+        "message": "Kamerun"
+    },
     "country_CA": {
-            "message": "Kanada"
-        },
+        "message": "Kanada"
+    },
     "country_CV": {
-            "message": "Kap Verde"
-        },
+        "message": "Kap Verde"
+    },
     "country_KY": {
-            "message": "Cayman-Inseln"
-        },
+        "message": "Cayman-Inseln"
+    },
     "country_CF": {
         "message": "Zentralafrikanische Republik"
     },
@@ -467,7 +449,7 @@
     "country_FR": {
         "message": "Frankreich"
     },
-     "country_GF": {
+    "country_GF": {
         "message": "Französisch-Guayana"
     },
     "country_PF": {
@@ -1000,5 +982,147 @@
     },
     "optionsTabs": {
         "message": "Einstellungsbereiche"
+    },
+    "bgFrames": {
+        "message": "Verbundene Websites"
+    },
+    "bgFromCache": {
+        "message": ">>> Wahrscheinlich aus dem Cache geladen <<<"
+    },
+    "bgResolveMethod": {
+        "message": "Auflösungsmethode"
+    },
+    "bgStatusLine": {
+        "message": "Statuszeile"
+    },
+    "bgUnknown": {
+        "message": "Unbekannt"
+    },
+    "bgWhatIsMyIP": {
+        "message": "Was ist meine IP: Serverantwort und WebRTC"
+    },
+    "bgWhatIsMyUA": {
+        "message": "Was ist mein UA: User-Agent aus dem Web Worker"
+    },
+    "continent_AF": {
+        "message": "Afrika"
+    },
+    "continent_AN": {
+        "message": "Antarktis"
+    },
+    "continent_AS": {
+        "message": "Asien"
+    },
+    "continent_NA": {
+        "message": "Nordamerika"
+    },
+    "continent_OC": {
+        "message": "Ozeanien"
+    },
+    "continent_SA": {
+        "message": "Südamerika"
+    },
+    "country_A1": {
+        "message": "Anonymisierender Proxy"
+    },
+    "country_A2": {
+        "message": "Satellitenanbieter"
+    },
+    "country_AP": {
+        "message": "Region Asien/Pazifik"
+    },
+    "country_BQ": {
+        "message": "Bonaire, Sint Eustatius und Saba"
+    },
+    "country_CW": {
+        "message": "Curaçao"
+    },
+    "country_IC": {
+        "message": "Kanarische Inseln"
+    },
+    "country_KP": {
+        "message": "Nordkorea"
+    },
+    "country_O1": {
+        "message": "Anderes Land"
+    },
+    "country_SS": {
+        "message": "Südsudan"
+    },
+    "country_SX": {
+        "message": "Sint Maarten"
+    },
+    "country_XK": {
+        "message": "Kosovo"
+    },
+    "optionsDisplyDelay": {
+        "message": "Symbole verzögert anzeigen (in Sekunden)"
+    },
+    "optionsImportEmpty": {
+        "message": "Keine importierbare Einstellung in der Datei gefunden."
+    },
+    "optionsImportInvalid": {
+        "message": "Die ausgewählte Datei enthält keine gültigen Einstellungen."
+    },
+    "optionsImportKey": {
+        "message": "Ungültiger Wert für \"$KEY$\". Es wurde nichts importiert.",
+        "placeholders": {
+            "key": {
+                "content": "$1"
+            }
+        }
+    },
+    "optionsImportSensitive": {
+        "message": "Die Einstellungsdatei möchte diese sicherheitsrelevanten Einstellungen übernehmen:\n\n$LIST$\n\nÜbernehmen?",
+        "placeholders": {
+            "list": {
+                "content": "$1"
+            }
+        }
+    },
+    "optionsImportSize": {
+        "message": "Die Datei ist zu groß. Die maximal zulässige Größe beträgt 1 MB."
+    },
+    "optionsKeywords": {
+        "message": "Verfügbare Schlüsselworte: [lang]: Sprachcode des Browsers (z. B. en-US, ro, de), [url]: aktuelle URL, [enurl]: URL-kodiert mit encodeURIComponent, [host]: Hostname, [curl]: bereinigte URL. URL ohne jegliche Parameter, [ip]: IP-Adresse des Servers"
+    },
+    "optionsLClickType": {
+        "message": "Aktion"
+    },
+    "optionsLClickType1": {
+        "message": "IP-Dienst öffnen (Host als Ausweichdienst)"
+    },
+    "optionsLClickType2": {
+        "message": "Einstellungsseite öffnen"
+    },
+    "optionsLClickType3": {
+        "message": "Kurzinfo-Text anzeigen"
+    },
+    "optionsLClickType4": {
+        "message": "Kurzinfo-Text kopieren"
+    },
+    "optionsLClickType5": {
+        "message": "Host-Dienst öffnen"
+    },
+    "optionsObserveSubFrames": {
+        "message": "Alle Sub-Frames berücksichtigen"
+    },
+    "optionsObserveSubFramesInfo": {
+        "message": " Hostname, IP-Adresse und Ländercode aller verbundenen Frames zum Kurzinfo-Bereich hinzufügen (Neustart erforderlich)"
+    },
+    "optionsOtherServices": {
+        "message": "Menü \"Andere Dienste\" für die Aktionsschaltfläche der Seite anzeigen"
+    },
+    "optionsResetButton": {
+        "message": "Zurücksetzen auf Werkseinstellungen"
+    },
+    "optionsShowFromCache": {
+        "message": "Wenn der Browser das Top-Frame-Element nicht aus dem Internet empfängt, den Badge-Text \"c\" anzeigen"
+    },
+    "optionsWhatIsMyIP": {
+        "message": "Was ist meine IP"
+    },
+    "optionsWhatIsMyUA": {
+        "message": "Was ist mein UA-String"
     }
 }

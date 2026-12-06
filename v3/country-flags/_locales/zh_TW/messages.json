@@ -41,13 +41,9 @@
     "bgErr2": {
         "message": "無法解析 IP"
     },
-    "bgErr3": {
-        "message": "無法複製到剪貼簿"
-    },
     "bgErr4": {
         "message": "找不到此分頁的 IP 地址。重新整理可能會有用！"
     },
-
     "bgHost": {
         "message": "主機"
     },
@@ -59,12 +55,6 @@
     },
     "bgMSG1": {
         "message": "伺服器位於您的私有網路。使用原生整合繞過 SOCK5 伺服器"
-    },
-    "bgMSG2": {
-        "message": "IP 位置已儲存至剪貼簿"
-    },
-    "bgMSG3": {
-        "message": "Whois 詳細資訊已儲存至剪貼簿"
     },
     "bgPing": {
         "message": "Ping：測試此網站的可及性"
@@ -81,7 +71,6 @@
     "bgWHOIS": {
         "message": "Whois 查詢：尋找域名註冊與授權"
     },
-
     "bgWOT": {
         "message": "WOT Scorecard：網站聲譽評分"
     },
@@ -94,7 +83,6 @@
     "bgGoogletranslate": {
         "message": "Google 翻譯：立即翻譯單字、片語與網頁的免費服務"
     },
-
     "bgWikipediadomain": {
         "message": "維基百科：域名搜尋"
     },
@@ -138,7 +126,7 @@
         "message": "選項頁面 :: Country Flags & IP Whois"
     },
     "optionsKeywords": {
-       "message": "支援的關鍵字：[lang]：瀏覽器語言代碼（例如 en-US、ro、de），[url]：實際的 URL，[enurl]：使用 encodeURIComponent 編碼的 URL，[host]：主機名稱，[curl]：乾淨的 URL。不包含任何參數的 URL，[ip]：伺服器的 IP 地址"
+        "message": "支援的關鍵字：[lang]：瀏覽器語言代碼（例如 en-US、ro、de），[url]：實際的 URL，[enurl]：使用 encodeURIComponent 編碼的 URL，[host]：主機名稱，[curl]：乾淨的 URL。不包含任何參數的 URL，[ip]：伺服器的 IP 地址"
     },
     "optionsLClick": {
         "message": "左鍵點擊"
@@ -170,12 +158,6 @@
     "optionsIP": {
         "message": "IP 實用工具"
     },
-    "optionsURL": {
-        "message": "服務 URL（IP 有較高的優先權）"
-    },
-    "optionsRClickURL": {
-        "message": "服務 URL（僅有 5 個服務可見）"
-    },
     "optionsWhatIsMyIP": {
         "message": "What is my IP"
     },
@@ -200,8 +182,6 @@
     "optionsWHOIS": {
         "message": "Whois Lookup"
     },
-
-
     "optionsWOT": {
         "message": "WOT Scorecard"
     },
@@ -214,7 +194,6 @@
     "optionsGoogletranslate": {
         "message": "Google 翻譯"
     },
-
     "optionsWikipediadomain": {
         "message": "維基百科：網域"
     },
@@ -256,9 +235,6 @@
     },
     "optionsNextTo": {
         "message": "在作用中的分頁旁開啟分頁"
-    },
-    "optionsUseSVG": {
-        "message": "當裝置的畫素比例大於 1 時使用 SVG 旗幟圖示（僅限 Firefox）"
     },
     "optionsFAQs": {
         "message": "更新時開啟常見問答頁面"
@@ -435,7 +411,7 @@
         "message": "中非共和國"
     },
     "country_TD": {
-      "message": "查德"
+        "message": "查德"
     },
     "country_CL": {
         "message": "智利"
@@ -1066,5 +1042,87 @@
     },
     "optionsTabs": {
         "message": "設定分區"
+    },
+    "bgStatusLine": {
+        "message": "狀態列"
+    },
+    "bgUnknown": {
+        "message": "未知"
+    },
+    "continent_AF": {
+        "message": "非洲"
+    },
+    "continent_AN": {
+        "message": "南極洲"
+    },
+    "continent_AS": {
+        "message": "亞洲"
+    },
+    "continent_NA": {
+        "message": "北美洲"
+    },
+    "continent_OC": {
+        "message": "大洋洲"
+    },
+    "continent_SA": {
+        "message": "南美洲"
+    },
+    "country_A1": {
+        "message": "匿名 Proxy"
+    },
+    "country_A2": {
+        "message": "衛星網路供應商"
+    },
+    "country_AP": {
+        "message": "亞太地區"
+    },
+    "country_BQ": {
+        "message": "博奈爾、聖尤斯特歇斯和薩巴"
+    },
+    "country_CW": {
+        "message": "庫拉索"
+    },
+    "country_IC": {
+        "message": "加那利群島"
+    },
+    "country_KP": {
+        "message": "北韓"
+    },
+    "country_O1": {
+        "message": "其他國家"
+    },
+    "country_SS": {
+        "message": "南蘇丹"
+    },
+    "country_SX": {
+        "message": "荷屬聖馬丁"
+    },
+    "country_XK": {
+        "message": "科索沃"
+    },
+    "optionsImportEmpty": {
+        "message": "檔案中沒有可匯入的偏好設定。"
+    },
+    "optionsImportInvalid": {
+        "message": "所選檔案不包含有效的偏好設定。"
+    },
+    "optionsImportKey": {
+        "message": "「$KEY$」的值無效。未匯入任何內容。",
+        "placeholders": {
+            "key": {
+                "content": "$1"
+            }
+        }
+    },
+    "optionsImportSensitive": {
+        "message": "偏好設定檔要求匯入以下具安全顧慮的設定：\n\n$LIST$\n\n要匯入嗎？",
+        "placeholders": {
+            "list": {
+                "content": "$1"
+            }
+        }
+    },
+    "optionsImportSize": {
+        "message": "檔案過大。允許的大小上限為 1MB。"
     }
 }

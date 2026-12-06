@@ -163,15 +163,6 @@ const update = (tabId, reason, tab) => {
       title += utils.translate('bgMSG1');
       title += '\nHost: ' + tab.hostname;
     }
-    else if (country === 'chrome') {
-      path = {
-        16: '/data/icons/chrome/16.png',
-        32: '/data/icons/chrome/32.png',
-        48: '/data/icons/chrome/48.png'
-      };
-      title += utils.translate('bgMSG1');
-      title += '\nHost: ' + tab.hostname;
-    }
     else {
       const code = countries.normalize(country);
       path = {
