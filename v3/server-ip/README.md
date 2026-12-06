@@ -42,6 +42,30 @@ database actually emits had no icon. Current coverage:
   falls back to `error.png` via an `onerror` handler instead of rendering a
   broken image.
 
+## GeoIP lookup
+
+The database is parsed by a vendored copy of
+[jgeoip](https://github.com/jclo/jgeoip) 0.3.5
+([`worker/vendor/jgeoip.js`](worker/vendor/jgeoip.js), MIT), kept byte-identical
+to upstream: it ships as a classic script, which is what the service worker
+needs for `importScripts` — the project has no build step. 0.3.5 is the latest
+published release and the npm tarball and the GitHub `master` branch carry the
+same file, so the vendored copy is already current; re-vendoring means
+replacing it with `lib/jgeoip.js` of the new release unchanged.
+
+jgeoip expects a Node `Buffer`, so [`worker/require.js`](worker/require.js)
+shims the surface it uses — indexed access plus `readUInt8`, `readUInt32BE`,
+`readDoubleBE`, `readFloatBE` and `toString` — on top of `Uint8Array` and
+`DataView`. One upstream bug is known but is unreachable with databases as
+MaxMind ships them: the `record_size: 32` branch of `_returnNodePointer`
+dereferences a local variable that is never assigned
+(`worker/vendor/jgeoip.js:642`). MaxMind's writer only emits 24-bit records,
+so the branch stays dead. To keep a future database the library cannot parse
+from failing silently on every lookup, [`worker/worker.js`](worker/worker.js)
+probes each freshly built instance with one lookup per address family and
+rejects the database on a throw: the cached copy is dropped and the bundled
+one is used instead.
+
 The extension updates the database from
 `cdn.jsdelivr.net/gh/andy-portmen/country-flags@master/v3/country-flags/data/assets/GeoLite2-Country.db`
 (see [`worker/worker.js`](worker/worker.js)); the bundled copy is the

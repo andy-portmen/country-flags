@@ -14,7 +14,16 @@
     require.file = await response.arrayBuffer();
     const GeoIP = require('jgeoip');
     // Load synchronously MaxMind database in memory
-    jGeoIP = new GeoIP('');
+    const geoip = new GeoIP('');
+    // validate the database before committing it; every lookup walks the
+    // search tree from node 0, so one lookup per address family is enough
+    // to surface a database the library cannot parse (e.g. an unsupported
+    // record size). throwing here keeps the previously loaded database in
+    // place and lets the caller fall back to the bundled one, instead of
+    // serving an error on every subsequent lookup
+    geoip.getRecord('8.8.8.8');
+    geoip.getRecord('2001:4860:4860::8888');
+    jGeoIP = geoip;
     isLoaded = true;
     requests.forEach(([data, c]) => self.perform(data, c));
     requests = [];

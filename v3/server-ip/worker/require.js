@@ -18,10 +18,22 @@ self.require = name => {
 
 class CUint8Array extends Uint8Array {
   readUInt8(offset) {
-    return new DataView(this.buffer, offset, 8).getUint8(0);
+    return new DataView(this.buffer, this.byteOffset + offset).getUint8(0);
+  }
+  // Buffer-compatible big-endian readers; the vendored jgeoip calls these
+  // when it meets the matching MaxMind DB types (uint32 pointer, double,
+  // float)
+  readUInt32BE(offset) {
+    return new DataView(this.buffer, this.byteOffset + offset).getUint32(0);
+  }
+  readDoubleBE(offset) {
+    return new DataView(this.buffer, this.byteOffset + offset).getFloat64(0);
+  }
+  readFloatBE(offset) {
+    return new DataView(this.buffer, this.byteOffset + offset).getFloat32(0);
   }
   toString(encoding, start, end) {
-    const uint8array = new DataView(this.buffer, start, end - start);
+    const uint8array = new DataView(this.buffer, this.byteOffset + start, end - start);
     return new TextDecoder(encoding).decode(uint8array);
   }
 }
