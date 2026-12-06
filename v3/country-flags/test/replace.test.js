@@ -52,15 +52,16 @@ const add = (name, template, url, expected, obj) => cases.push(
 );
 
 // a URL carrying replacement-pattern sequences must survive verbatim
+// (replace() rejects non-http(s) tab URLs, so the samples stay anchored)
 const dirty = 'https://example.com/a$&b?q=$$x';
 add('$& is not expanded', 'https://svc.com/s?u=[url]', dirty,
   'https://svc.com/s?u=' + dirty);
 add("$$ stays literal", 'https://svc.com/s?u=[url]', 'https://example.com/a$$b',
   'https://svc.com/s?u=https://example.com/a$$b');
-add("$` is not expanded", 'https://svc.com/s?u=[url]', "pre$`post",
-  'https://svc.com/s?u=pre$`post');
-add("$' is not expanded", 'https://svc.com/s?u=[url]', "pre$'post",
-  'https://svc.com/s?u=pre$\'post');
+add("$` is not expanded", 'https://svc.com/s?u=[url]', 'https://example.com/pre$`post',
+  'https://svc.com/s?u=https://example.com/pre$`post');
+add("$' is not expanded", 'https://svc.com/s?u=[url]', "https://example.com/pre$'post",
+  "https://svc.com/s?u=https://example.com/pre$'post");
 
 // templates may repeat a placeholder
 add('repeated [url]', 'https://svc.com/x?u=[url]&y=[url]', dirty,
@@ -103,6 +104,32 @@ cases.push(() => {
   catch (e) {
     check('[ip] throw message', e.message, 'cannot find IP address');
   }
+});
+
+// privileged pages (chrome://, the Web Store, other extensions, file://) do
+// not disclose tab.url to the extension; replace() must throw a friendly
+// error instead of interpolating the string "undefined" into the target
+const inaccessible = [
+  ['[url] on a privileged page', 'https://svc.com/s?u=[url]'],
+  ['[enurl] on a privileged page', 'https://svc.com/s?u=[enurl]'],
+  ['[host] on a privileged page', 'https://svc.com/w?h=[host]'],
+  ['[curl] on a privileged page', 'https://svc.com/c?u=[curl]']
+];
+cases.push(() => {
+  for (const t of [tab(undefined), tab(''), tab('chrome://settings/'), tab('about:blank'), tab('chrome-extension://abc/options.html')]) {
+    for (const [name, template] of inaccessible) {
+      try {
+        replace(template, t, {ip: '1.2.3.4'});
+        failed += 1;
+        console.error(`FAIL ${name} (url: ${t.url}) did not throw`);
+      }
+      catch (e) {
+        check(`${name} (url: ${t.url})`, e.message, 'cannot access the URL of this page');
+      }
+    }
+  }
+  // plain http(s) URLs must keep working through the guard
+  check('guard passes https through', replace('https://svc.com/s?u=[url]', tab('https://example.com/'), null), 'https://svc.com/s?u=https://example.com/');
 });
 
 // "post:" templates are rewritten into the internal form poster; the

@@ -156,6 +156,15 @@ chrome.runtime.onMessage.addListener(request => {
 });
 
 const replace = (url, tab, obj) => {
+  // the extension requests neither the "tabs" permission nor host
+  // permissions beyond "*://*/*" (http/https only), so on privileged pages
+  // (chrome://, the Web Store, other extensions, file://) tab.url is
+  // undefined; without this guard "[url]" silently interpolates the string
+  // "undefined" into the target URL and "[host]" throws an opaque TypeError
+  // from the URL constructor
+  if (typeof tab.url !== 'string' || /^https?:/i.test(tab.url) === false) {
+    throw Error('cannot access the URL of this page');
+  }
   if (url.startsWith('post:')) {
     // template shape: post:<json-data>@<href>; the href is anchored to the
     // end of the string, so regex backtracking picks the separator that
@@ -231,7 +240,7 @@ const copy = async str => {
       left: win.left + Math.round((win.width - 400) / 2),
       top: win.top + Math.round((win.height - 300) / 2)
     });
-    chrome.windows.create({
+    await chrome.windows.create({
       url: '/data/copy/index.html?content=' + encodeURIComponent(str),
       width: prefs.width,
       height: prefs.height,
@@ -254,7 +263,7 @@ const open = async (url, tab) => {
   if (prefs['open-adjacent']) {
     prop.index = tab.index + 1;
   }
-  chrome.tabs.create(prop);
+  await chrome.tabs.create(prop);
 };
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -263,7 +272,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === 'copy-ip') {
     if (obj && obj.ip) {
       const str = obj.ip;
-      copy(str);
+      try {
+        await copy(str);
+      }
+      catch (e) {
+        console.warn(e);
+        utils.notify(utils.translate('bgErr4'));
+      }
     }
     else {
       utils.notify(utils.translate('bgErr4'));
@@ -275,7 +290,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   });
   try {
     const url = replace(prefs[info.menuItemId], tab, obj);
-    open(url, tab);
+    await open(url, tab);
   }
   catch (e) {
     console.warn(e);
@@ -300,11 +315,11 @@ chrome.action.onClicked.addListener(async tab => {
 
       // IP has priority; the host service is the fallback
       const url = replace(obj.ip ? prefs.ip : prefs.host, tab, obj);
-      open(url, tab);
+      await open(url, tab);
     }
     else if (prefs['page-action-type'] === 'host') {
       const url = replace(prefs.host, tab, await pp.get(tab.id));
-      open(url, tab);
+      await open(url, tab);
     }
     else if (prefs['page-action-type'] === 'options-page') {
       chrome.runtime.openOptionsPage();
@@ -313,15 +328,20 @@ chrome.action.onClicked.addListener(async tab => {
       chrome.action.getTitle({
         tabId: tab.id
       }, async s => {
-        s = `Link: ${tab.url}
-  Title: ${tab.title}
+        s = `Link: ${tab.url || ''}
+  Title: ${tab.title || ''}
 
 
   ` + (s || 'empty').replace(chrome.runtime.getManifest().name, '').trim();
 
 
         if (prefs['page-action-type'] === 'copy-tooltip') {
-          copy(s);
+          // this callback escapes the try/catch of the listener, so the
+          // rejection must be observed here
+          copy(s).catch(e => {
+            console.error(e);
+            utils.notify(e);
+          });
         }
         else {
           const win = await chrome.windows.getCurrent();
