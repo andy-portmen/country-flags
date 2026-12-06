@@ -205,18 +205,33 @@ const onResponseStarted = async d => {
     return;
   }
 
+  // compute hostname before `set` is defined/called to avoid TDZ access
+  let hostname = '';
+  try {
+    hostname = (new URL(url)).hostname;
+  }
+  catch (e) {
+    console.warn('Cannot parse url', url, e);
+    return;
+  }
+
   let tab = await pp.get(tabId);
+  // normalize legacy entries that do not have a frames object
+  if (tab) {
+    tab.frames = tab.frames || {};
+  }
 
   const set = async (obj, doUpdate = false, doResolve) => {
     if (type === 'sub_frame') {
-      if (tab === undefined || tab.frames[ip]) {
+      const fip = obj.ip || ip;
+      if (!tab || tab.frames[fip]) {
         return;
       }
-      tab.frames[obj.ip || ip] = {
+      tab.frames[fip] = {
         hostname
       };
       if (obj.country) {
-        tab.frames[obj.ip || ip].country = obj.country;
+        tab.frames[fip].country = obj.country;
       }
     }
     else {
@@ -233,7 +248,9 @@ const onResponseStarted = async d => {
   };
 
   if (tab) {
-    if (url && url.includes(tab.hostname) && tab.country && ip === tab.ip) {
+    // only refresh the top-level document; a same-IP sub_frame request
+    // must not wipe already recorded frames
+    if (type === 'main_frame' && url && url.includes(tab.hostname) && tab.country && ip === tab.ip) {
       tab.frames = {};
       tab.timeStamp = timeStamp;
       tab.statusLine = statusLine;
@@ -241,8 +258,6 @@ const onResponseStarted = async d => {
       return set(tab, true, false);
     }
   }
-
-  const hostname = (new URL(url)).hostname;
 
   if (type === 'main_frame') {
     tab = {
