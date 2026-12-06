@@ -231,7 +231,9 @@ const GEOIP_DB = 'https://cdn.jsdelivr.net/gh/andy-portmen/country-flags@master/
         const obj = (jGeoIPs[0] && jGeoIPs[0].getRecord(data.ip)) ||
           (jGeoIPs[1] && jGeoIPs[1].getRecord(data.ip));
         if (obj) {
-          c(Object.assign(obj, data));
+          // the record is the database's cached entry; it must not be
+          // polluted with the per-request tabId/ip, hence the copy
+          c(Object.assign({}, obj, data));
         }
         else if (jGeoIPs[1]) {
           // both databases are loaded and neither one knows this IP
@@ -245,7 +247,7 @@ const GEOIP_DB = 'https://cdn.jsdelivr.net/gh/andy-portmen/country-flags@master/
           // every pending lookup once it is ready
           loadOld().then(geo => {
             try {
-              c(Object.assign((geo && geo.getRecord(data.ip)) || {
+              c(Object.assign({}, (geo && geo.getRecord(data.ip)) || {
                 error: 'Cannot resolve this IP'
               }, data));
             }
