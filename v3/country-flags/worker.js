@@ -471,13 +471,25 @@ const xDNS = href => new Promise((resolve, reject) => {
   if (utils.isPrivate(hostname)) {
     return resolve({
       ip: hostname,
-      url: href
+      url: href,
+      statusLine: 'N/A'
     });
   }
 
+  // the probe only triggers the DNS resolution; the answer itself comes
+  // from the webRequest event of this very request. Use HEAD on the origin
+  // root so the sensitive tab URL is never re-requested and no body gets
+  // transferred
+  const probeUrl = origin + '/';
+
   const controller = new AbortController();
   const signal = controller.signal;
+  let settled = false;
   const done = (d, e) => {
+    if (settled) {
+      return;
+    }
+    settled = true;
     controller.abort();
     clearTimeout(id);
     chrome.webRequest.onResponseStarted.removeListener(init);
@@ -485,23 +497,30 @@ const xDNS = href => new Promise((resolve, reject) => {
       reject(e);
     }
     else {
-      resolve(d);
+      // report the tab URL; the probe request URL (the origin root) must
+      // not overwrite the top-document record
+      resolve({
+        ip: d.ip,
+        url: href,
+        statusLine: d.statusLine
+      });
     }
   };
   const init = d => done(d);
   const id = setTimeout(() => done(null, Error('timeout')), 5000);
   chrome.webRequest.onResponseStarted.addListener(init, {
-    urls: [origin + '/*'],
+    urls: [probeUrl],
     types: ['xmlhttprequest']
   }, []);
 
-  fetch(href, {
+  fetch(probeUrl, {
+    method: 'HEAD',
     cache: 'no-cache',
     // https://github.com/andy-portmen/country-flags/issues/79#issuecomment-1186255111
     credentials: 'omit',
     redirect: 'manual',
     signal
-  }).then(r => r.text()).catch(e => done(null, e));
+  }).catch(e => done(null, e));
 });
 // For worker-based websites; https://twitter.com/
 chrome.webNavigation.onCommitted.addListener(async d => {
