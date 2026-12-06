@@ -208,6 +208,16 @@ function save() {
   });
 }
 
+// each of the four restore reads runs its own async storage callback; the
+// button must stay disabled until all of them completed, otherwise a click
+// after the first one would store the still-blank form over the real values
+let restoring = 4;
+const restored = () => {
+  if (--restoring === 0) {
+    saveButton.disabled = false;
+  }
+};
+
 function restore() {
   chrome.storage.local.get(Object.assign({
     'custom-cmd-1-title': '',
@@ -220,7 +230,7 @@ function restore() {
     'page-action-type': 'host'
   }, services.urls), prefs => {
     Object.entries(prefs).forEach(([key, value]) => document.getElementById(key).value = value);
-    saveButton.disabled = false;
+    restored();
   });
 
   const prefs = services.menuitems().reduce((p, c) => {
@@ -235,20 +245,20 @@ function restore() {
     'other-services': true
   }), prefs => {
     Object.entries(prefs).forEach(([key, value]) => document.getElementById(key).checked = value);
-    saveButton.disabled = false;
+    restored();
   });
   chrome.storage.local.get({
     'observer-types': ['main_frame']
   }, prefs => {
     document.getElementById('subframes').checked = prefs['observer-types'].indexOf('sub_frame') !== -1;
-    saveButton.disabled = false;
+    restored();
   });
 
   chrome.storage.local.get({
     sorting: []
   }, prefs => {
     sortable.sort(prefs.sorting);
-    saveButton.disabled = false;
+    restored();
   });
 }
 document.addEventListener('DOMContentLoaded', restore);
