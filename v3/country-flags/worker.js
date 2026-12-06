@@ -22,7 +22,11 @@ if (typeof importScripts !== 'undefined') {
   chrome.runtime.onInstalled.addListener(once);
 }
 
-chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove('tab-' + tabId));
+chrome.tabs.onRemoved.addListener(tabId => {
+  // queued mutations of the closed tab are no longer relevant
+  chains.delete(tabId);
+  chrome.storage.session.remove('tab-' + tabId);
+});
 
 // basic validators; page-provided values must never be trusted when
 // building shell commands or native host scripts
@@ -101,6 +105,37 @@ const pp = {
     ['tab-' + tabId]: o
   }, resolve))
 };
+
+// Every tab-state write goes through `mutate`: storage.session holds one
+// whole record per tab, so a read-modify-write from a stale snapshot would
+// silently revert newer navigation or frame state. Mutations of one tab are
+// serialized and the record is re-read immediately before each write. `fn`
+// receives the fresh record (possibly undefined) and returns the next state,
+// or nothing to decline the write. `fn` must stay synchronous and must not
+// call `mutate` itself.
+const chains = new Map();
+const mutate = (tabId, fn) => {
+  const run = async () => {
+    const tab = await pp.get(tabId);
+    const next = fn(tab);
+    if (next === undefined) {
+      return;
+    }
+    await pp.set(tabId, next);
+    return next;
+  };
+  const p = (chains.get(tabId) || Promise.resolve()).catch(() => {}).then(run);
+  chains.set(tabId, p);
+  return p;
+};
+// like `mutate`, but declines when the record moved to another navigation
+// generation while an async lookup (native DNS, GeoIP database) was running
+const mutateIfCurrent = (tabId, gen, fn) => mutate(tabId, tab => {
+  if (((tab && tab.gen) || 0) !== gen) {
+    return;
+  }
+  return fn(tab);
+});
 
 const update = (tabId, reason, tab) => {
   // console.log('update', tabId, reason, tab?.ip);
@@ -213,34 +248,46 @@ const resolve = (tabId, ip, tab, reason) => {
     return;
   }
   ip = ip || tab.ip;
+  // the generation this lookup belongs to. The GeoIP answer can be delayed
+  // (it is queued while the database initializes) and must never be applied
+  // to a record that navigated away in the meantime
+  const gen = tab.gen || 0;
 
   self.perform({tabId, ip}, async data => {
-    const {error, ip} = data;
+    const {error} = data;
     const dc = data.country || data.registered_country;
     const country = (dc ? dc.iso_code : (data.continent ? data.continent.code : ''));
 
-    const top = tab.ip === ip;
-    const frames = tab.frames;
-    if (error && top) {
-      tab.error = error;
-      await pp.set(tabId, tab);
-    }
-    else if (error && frames && frames[ip]) {
-      frames[ip].error = error;
-      await pp.set(tabId, tab);
-    }
-    if (country) {
-      if (top) {
-        tab.country = country;
-        await pp.set(tabId, tab);
+    // one single re-read/merge/write per lookup; `top` is re-evaluated on
+    // the fresh record so that a frame sharing the top document's IP
+    // updates both entries with a single write
+    const next = await mutateIfCurrent(tabId, gen, t => {
+      if (!t) {
+        return;
       }
-      if (frames && frames[ip]) {
-        frames[ip].country = country;
-        await pp.set(tabId, tab);
+      const top = t.ip === ip;
+      if (error) {
+        if (top) {
+          t.error = error;
+        }
+        else if (t.frames && t.frames[ip]) {
+          t.frames[ip].error = error;
+        }
       }
-    }
+      if (country) {
+        if (top) {
+          t.country = country;
+        }
+        if (t.frames && t.frames[ip]) {
+          t.frames[ip].country = country;
+        }
+      }
+      return t;
+    });
 
-    update(tabId, reason || 'IP', tab);
+    if (next) {
+      update(tabId, reason || 'IP', next);
+    }
   });
 };
 
@@ -261,60 +308,95 @@ const onResponseStarted = async d => {
     return;
   }
 
-  let tab = await pp.get(tabId);
-  // normalize legacy entries that do not have a frames object
-  if (tab) {
-    tab.frames = tab.frames || {};
-  }
+  // the generation this event belongs to; writes issued from async
+  // continuations (native DNS, GeoIP lookup) are dropped once a newer
+  // navigation increments it
+  let gen = 0;
 
   const set = async (obj, doUpdate = false, doResolve) => {
-    if (type === 'sub_frame') {
-      const fip = obj.ip || ip;
-      if (!tab || tab.frames[fip]) {
-        return;
+    const next = await mutateIfCurrent(tabId, gen, t => {
+      if (type === 'sub_frame') {
+        // no top-level record yet; a frame cannot be recorded without one
+        if (!t) {
+          return;
+        }
+        t.frames = t.frames || {};
+        const fip = obj.ip || ip;
+        if (t.frames[fip]) {
+          return;
+        }
+        t.frames[fip] = {
+          hostname
+        };
+        if (obj.country) {
+          t.frames[fip].country = obj.country;
+        }
       }
-      tab.frames[fip] = {
-        hostname
-      };
-      if (obj.country) {
-        tab.frames[fip].country = obj.country;
+      else {
+        // the record is gone (e.g. the tab got closed); do not resurrect it
+        if (!t) {
+          return;
+        }
+        Object.assign(t, obj);
       }
-    }
-    else {
-      Object.assign(tab, obj);
-    }
-    await pp.set(tabId, tab);
-    if (doUpdate) {
-      // already know the IP address
-      update(tabId, 'database', tab);
-    }
-    if (doResolve) {
-      resolve(tabId, obj.ip || ip, tab, d.reason);
+      return t;
+    });
+
+    if (next) {
+      if (doUpdate) {
+        // already know the IP address
+        update(tabId, 'database', next);
+      }
+      if (doResolve) {
+        resolve(tabId, obj.ip || ip, next, d.reason);
+      }
     }
   };
 
-  if (tab) {
-    // only refresh the top-level document; a same-IP sub_frame request
-    // must not wipe already recorded frames
-    if (type === 'main_frame' && url && url.includes(tab.hostname) && tab.country && ip === tab.ip) {
-      tab.frames = {};
-      tab.timeStamp = timeStamp;
-      tab.statusLine = statusLine;
+  if (type === 'main_frame') {
+    let refreshed = false;
+    const next = await mutate(tabId, t => {
+      // a newer event already replaced the record; this older one must not
+      // overwrite it
+      if (t && (t.timeStamp || 0) > timeStamp) {
+        return;
+      }
+      // refresh of an already resolved same-host document; the record is
+      // kept and only the frames and the timestamps are refreshed
+      if (t && url && url.includes(t.hostname) && t.country && ip === t.ip) {
+        refreshed = true;
+        t.frames = {};
+        t.timeStamp = timeStamp;
+        t.statusLine = statusLine;
+        t.gen = (t.gen || 0) + 1;
+        return t;
+      }
+      return {
+        hostname,
+        url,
+        ip,
+        frames: {},
+        timeStamp,
+        statusLine,
+        gen: ((t && t.gen) || 0) + 1
+      };
+    });
 
-      return set(tab, true, false);
+    if (!next) {
+      return;
+    }
+    gen = next.gen;
+
+    if (refreshed) {
+      update(tabId, 'database', next);
+      return;
     }
   }
-
-  if (type === 'main_frame') {
-    tab = {
-      hostname,
-      url,
-      ip,
-      frames: {},
-      timeStamp,
-      statusLine
-    };
-    await pp.set(tabId, tab);
+  else {
+    // a sub_frame attaches to whatever record exists right now; its
+    // generation is remembered so that a newer navigation drops this frame
+    const snapshot = await pp.get(tabId);
+    gen = snapshot ? (snapshot.gen || 0) : 0;
   }
 
   if (utils.isPrivate(ip)) {
@@ -407,11 +489,14 @@ chrome.webNavigation.onCommitted.addListener(async d => {
     return;
   }
 
-  const tab = await pp.get(tabId);
+  const snapshot = await pp.get(tabId);
+  // the generation this fallback belongs to; it is compared right before the
+  // error write below since the xDNS attempt can take up to 5 seconds
+  const gen = snapshot ? (snapshot.gen || 0) : 0;
 
   // already resolved with webRequest
-  if (tab) {
-    if (d.timeStamp - tab.timeStamp < 500) {
+  if (snapshot) {
+    if (d.timeStamp - snapshot.timeStamp < 500) {
       return;
     }
   }
@@ -456,17 +541,19 @@ chrome.webNavigation.onCommitted.addListener(async d => {
     });
   }
   catch (e) {
-    const stored = await pp.get(tabId) || {};
-    const tab = {
-      ...stored,
+    // a newer navigation that changed the record while xDNS was running
+    // must not receive this error
+    const next = await mutateIfCurrent(tabId, gen, t => ({
+      ...(t || {}),
+      frames: (t && t.frames) || {},
       url,
       hostname: new URL(url).hostname,
-      error: e.message,
-      frames: stored.frames || {}
-    };
+      error: e.message
+    }));
 
-    await pp.set(tabId, tab);
-    update(tabId, 'xDNS:navigation:rejected', tab);
+    if (next) {
+      update(tabId, 'xDNS:navigation:rejected', next);
+    }
     console.warn('Cannot resolve using xDNS', url, e);
   }
 });

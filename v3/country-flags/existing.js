@@ -1,4 +1,4 @@
-/* global onResponseStarted, xDNS, update, pp */
+/* global onResponseStarted, xDNS, update, pp, mutateIfCurrent */
 'use strict';
 
 {
@@ -15,6 +15,12 @@
       });
       for (const tab of tbs) {
         if (tab.url && tab.url.startsWith('http')) {
+          // remember the record generation before the lookup starts; if a
+          // navigation changes the record while xDNS is running, the error
+          // belongs to a record that no longer exists
+          const stored = await pp.get(tab.id);
+          const gen = stored ? (stored.gen || 0) : 0;
+
           xDNS(tab.url).then(d => onResponseStarted({
             reason: 'xDNS:existing:resolved',
             ip: d.ip,
@@ -24,17 +30,17 @@
             timeStamp: Date.now(),
             statusLine: d.statusLine
           })).catch(async e => {
-            const o = await pp.get(tab.id) || {};
-            const stored = {
-              ...o,
+            const next = await mutateIfCurrent(tab.id, gen, t => ({
+              ...(t || {}),
+              frames: (t && t.frames) || {},
               url: tab.url,
               hostname: new URL(tab.url).hostname,
-              error: e.message,
-              frames: o.frames || {}
-            };
+              error: e.message
+            }));
 
-            await pp.set(tab.id, stored);
-            update(tab.id, 'xDNS:existing:rejected', stored);
+            if (next) {
+              update(tab.id, 'xDNS:existing:rejected', next);
+            }
             console.warn('Cannot resolve using xDNS', tab.url, e.message);
           });
         }
