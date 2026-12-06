@@ -24,16 +24,31 @@ const check = (name, got, expected) => {
   }
 };
 
+// a promise-form binding that rejects while worker.js ignores the
+// returned thenable must surface here; the fixed exec drains it
+const unhandled = [];
+process.on('unhandledRejection', e => unhandled.push(e));
+
 // boot a fresh service-worker-like realm: utils.js and countries.js are
 // evaluated before worker.js (like importScripts does) with a stubbed
 // chrome namespace. `answer(data)` produces the response of every GeoIP
 // lookup; the calls themselves are recorded
 const boot = () => {
   const session = new Map();
+  const localStore = new Map();
   const icons = [];
   const titles = [];
   const performCalls = [];
   let answer = () => ({country: {iso_code: 'US'}});
+  // chrome.runtime.sendNativeMessage stub; every call is recorded and its
+  // completion callback is queued, so tests decide when (and with which
+  // delivery mode) the native layer answers. `returnValue` emulates a
+  // promise-form binding.
+  const native = {
+    calls: [],
+    pending: [],
+    returnValue: undefined
+  };
 
   const area = store => ({
     get: (query, callback) => {
@@ -120,14 +135,19 @@ const boot = () => {
         lastError: undefined,
         getPlatformInfo: callback => callback({os: 'linux'}),
         onStartup: {addListener: () => {}},
-        onInstalled: {addListener: () => {}}
+        onInstalled: {addListener: () => {}},
+        sendNativeMessage: (id, msg, callback) => {
+          native.calls.push({id, msg});
+          native.pending.push(callback);
+          return native.returnValue;
+        }
       },
       tabs: {onRemoved: {addListener: () => {}}},
       webRequest: {onResponseStarted: events},
       webNavigation: {onCommitted: {addListener: () => {}}},
       storage: {
         session: area(session),
-        local: area(new Map()),
+        local: area(localStore),
         onChanged: {addListener: () => {}}
       },
       management: {getSelf: () => {}}
@@ -149,7 +169,17 @@ const boot = () => {
     await settle();
   };
   const record = tabId => session.get('tab-' + tabId);
-  return {fire, record, icons, titles, performCalls, set answer(o) {
+  // answer the oldest queued native call; `lastError` emulates the
+  // callback-form failure delivery
+  native.reply = (o, lastError) => {
+    sandbox.chrome.runtime.lastError = lastError;
+    const callback = native.pending.shift();
+    if (callback) {
+      callback(o);
+    }
+    sandbox.chrome.runtime.lastError = undefined;
+  };
+  return {fire, record, icons, titles, performCalls, local: localStore, native, set answer(o) {
     answer = o;
   }};
 };
@@ -249,7 +279,79 @@ const MAIN = {
     check('the refresh shows the flag icon', env.icons.at(-1).path[16].includes('/error/'), false);
   }
 
+  // 4. a custom command must never block the title update: a native
+  //    failure (no response, lastError, rejected promise) still updates
+  //    the title, and a slow exec of an older navigation cannot overwrite
+  //    the title of a newer one
+  {
+    // 4a. callback-form failure: callback(undefined) + lastError set
+    const env = boot();
+    env.local.set('custom-command', 'echo [ip]');
+    await env.fire({...MAIN, timeStamp: 1000});
+    env.native.reply(undefined, {message: 'Native host has exited'});
+    check('a failed native exec still updates the title', env.titles.length, 1);
+    check('the failed exec reports the error in the title', env.titles[0].title.includes('Native host has exited'), true);
+
+    // 4b. successful exec: the output is appended and the title is set
+    const env2 = boot();
+    env2.local.set('custom-command', 'echo [ip]');
+    await env2.fire({...MAIN, timeStamp: 1000});
+    env2.native.reply({stdout: 'CMD-OUTPUT'});
+    check('a successful exec updates the title', env2.titles.length, 1);
+    check('the exec output is appended to the title', env2.titles[0].title.includes('CMD-OUTPUT'), true);
+
+    // 4c. promise-form failure: no callback, only a rejected thenable;
+    //     the rejection must be drained (no unhandled-rejection noise)
+    const env3 = boot();
+    env3.local.set('custom-command', 'echo [ip]');
+    env3.native.returnValue = Promise.reject(new Error('Specified native messaging host not found'));
+    await env3.fire({...MAIN, timeStamp: 1000});
+    await new Promise(resolve => setImmediate(resolve));
+    check('a rejected native promise still updates the title', env3.titles.length, 1);
+    check('the rejection is reported in the title', env3.titles[0].title.includes('Specified native messaging host not found'), true);
+
+    // 4d. both delivery modes fire for one call: the title is set once
+    const env4 = boot();
+    env4.local.set('custom-command', 'echo [ip]');
+    env4.native.returnValue = Promise.reject(new Error('Native host has exited'));
+    await env4.fire({...MAIN, timeStamp: 1000});
+    env4.native.reply(undefined, {message: 'Native host has exited'});
+    check('a double native failure sets the title once', env4.titles.length, 1);
+
+    // 4e. a slow exec of an older navigation must not overwrite the title
+    //     of a newer navigation
+    const env5 = boot();
+    env5.local.set('custom-command', 'echo [ip]');
+    await env5.fire({
+      ip: '1.2.3.4',
+      tabId: 1,
+      url: 'https://a.com/',
+      type: 'main_frame',
+      timeStamp: 1000,
+      statusLine: '200'
+    });
+    // the exec of the first navigation is still pending; the custom
+    // command is disabled and a newer navigation updates the title
+    // directly
+    env5.local.delete('custom-command');
+    await env5.fire({
+      ip: '5.6.7.8',
+      tabId: 1,
+      url: 'https://b.com/',
+      type: 'main_frame',
+      timeStamp: 2000,
+      statusLine: '200'
+    });
+    check('the newer navigation owns the title', env5.titles.length, 1);
+    check('the newer title shows the new host', env5.titles[0].title.includes('b.com'), true);
+    // the stale exec answers now; its title must be dropped
+    env5.native.reply({stdout: 'OLD-OUTPUT'});
+    check('the stale exec does not overwrite the title', env5.titles.length, 1);
+    check('the stale exec output is not applied', env5.titles[0].title.includes('OLD-OUTPUT'), false);
+  }
+
   console.log(`${total - failed}/${total} passed`);
+  check('no unhandled rejection is produced anywhere', unhandled.length, 0);
   process.exit(failed ? 1 : 0);
 })().catch(e => {
   console.error(e);

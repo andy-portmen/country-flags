@@ -25,6 +25,8 @@ if (typeof importScripts !== 'undefined') {
 chrome.tabs.onRemoved.addListener(tabId => {
   // queued mutations of the closed tab are no longer relevant
   chains.delete(tabId);
+  // a pending exec or timer of the closed tab must not touch the title
+  titleTokens.delete(tabId);
   chrome.storage.session.remove('tab-' + tabId);
 });
 
@@ -57,19 +59,57 @@ const translate = (cmd, isWin) => cmd
 const platform = new Promise(resolve => chrome.runtime.getPlatformInfo(resolve))
   .catch(() => ({os: 'linux'}));
 
-const exec = (cmd, env, callback) => chrome.runtime.sendNativeMessage ? chrome.runtime.sendNativeMessage('com.add0n.node', {
-  permissions: ['child_process'],
-  args: [cmd, JSON.stringify(env)],
-  script: `
-    const {exec} = require('child_process');
-    exec(args[0], {env: Object.assign({}, process.env, JSON.parse(args[1]))}, (err, stdout, stderr) => {
-      push({err, stdout, stderr});
-      done();
+// The completion callback runs exactly once, no matter how the native
+// layer reports its failure. A missing or crashed host delivers either
+// callback(undefined) with chrome.runtime.lastError set or a rejected
+// promise; both are normalized into a response object so that the title
+// of the tab is always updated. A rejecting thenable returned beside the
+// callback is drained so that it does not surface as an unhandled
+// rejection.
+const exec = (cmd, env, callback) => {
+  if (!chrome.runtime.sendNativeMessage) {
+    return callback({
+      stderr: '"Native Messaging" is not accessible. Make sure the permission is enabled from the options page and use it after a restart.'
     });
-  `
-}, callback) : callback({
-  stderr: '"Native Messaging" is not accessible. Make sure the permission is enabled from the options page and use it after a restart.'
-});
+  }
+  let once = false;
+  const done = o => {
+    if (!once) {
+      once = true;
+      callback(o || {
+        err: 'No response from the native client'
+      });
+    }
+  };
+  const r = chrome.runtime.sendNativeMessage('com.add0n.node', {
+    permissions: ['child_process'],
+    args: [cmd, JSON.stringify(env)],
+    script: `
+      const {exec} = require('child_process');
+      exec(args[0], {env: Object.assign({}, process.env, JSON.parse(args[1]))}, (err, stdout, stderr) => {
+        push({err, stdout, stderr});
+        done();
+      });
+    `
+  }, o => {
+    const e = chrome.runtime.lastError;
+    if (e) {
+      console.warn('exec', e.message);
+    }
+    // read lastError to silence the "unchecked lastError" warning and
+    // normalize the failure into a response the consumer can display
+    done(o || (e ? {
+      err: e.message
+    } : undefined));
+  });
+  // a binding that returns a promise in addition to invoking the
+  // callback must not leave a rejected promise unobserved
+  if (r && typeof r.catch === 'function') {
+    r.catch(e => done({
+      stderr: e.message || String(e)
+    }));
+  }
+};
 
 const dns = async host => {
   if (!chrome.runtime.sendNativeMessage) {
@@ -137,9 +177,20 @@ const mutateIfCurrent = (tabId, gen, fn) => mutate(tabId, tab => {
   return fn(tab);
 });
 
+// every `update()` call stamps its tab with a monotonic token; the
+// newest token owns the action title, so a slow answer of an older call
+// (the display-delay timer, a pending native exec) must never overwrite
+// the title of a newer navigation
+const titleTokens = new Map();
+
 const update = (tabId, reason, tab) => {
   // console.log('update', tabId, reason, tab?.ip);
   if (tab) {
+    // this call becomes the owner of the action title; any pending timer
+    // or native exec of an older call is invalidated from here on
+    const token = (titleTokens.get(tabId) || 0) + 1;
+    titleTokens.set(tabId, token);
+    const isCurrent = () => titleTokens.get(tabId) === token;
     const country = tab.country;
     let path;
     let title = 'Country Flags & IP Whois\n\n';
@@ -191,6 +242,10 @@ const update = (tabId, reason, tab) => {
       'custom-command': '',
       'show-from-cache': false
     }, prefs => setTimeout(() => {
+      // a newer update() call took over; do not touch the icon or title
+      if (!isCurrent()) {
+        return;
+      }
       // a failed setIcon (missing asset, dead tab) must not be swallowed:
       // the previous site's flag would silently stay on display
       chrome.action.setIcon({tabId, path}, () => chrome.runtime.lastError &&
@@ -217,20 +272,24 @@ const update = (tabId, reason, tab) => {
           // POSIX sh: empty IFS and disabled globbing make the unquoted
           // expansions immune to word splitting and pattern expansion
           const cmd = (isWin ? '' : 'IFS=; set -f; ') + translate(prefs['custom-command'], isWin);
+          // `exec` always delivers a response (native failures are
+          // normalized), so the title is updated even when the custom
+          // command could not run; a stale answer is dropped instead of
+          // overwriting the title of a newer navigation
           exec(cmd, env, o => {
-            if (o) {
-              if (o.stdout || o.stderr) {
-                title += '\n\n' + (o.stdout || o.stderr).trim();
-              }
-              else if (o.err) {
-                title += '\n\n' + JSON.stringify(o.err, undefined, '  ').trim();
-              }
+            if (o.stdout || o.stderr) {
+              title += '\n\n' + (o.stdout || o.stderr).trim();
+            }
+            else if (o.err) {
+              title += '\n\n' + (typeof o.err === 'string' ? o.err : JSON.stringify(o.err, undefined, '  ').trim());
+            }
+            if (isCurrent()) {
               chrome.action.setTitle({title, tabId});
             }
           });
         });
       }
-      else {
+      else if (isCurrent()) {
         chrome.action.setTitle({title, tabId});
       }
       chrome.runtime.lastError;
