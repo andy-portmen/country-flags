@@ -20,6 +20,20 @@
       </ul>
     </div>
 
+    <label for="click">Toolbar Click:</label>
+    <select id="click" class="controls">
+      <option value="info">Open the info link</option>
+      <option value="options">Open the options page</option>
+    </select>
+
+    <div class="comment">
+      What clicking the toolbar button does: it opens the Server link above for
+      the current tab (with <code>[ip]</code> and <code>[url]</code> replaced) or
+      this options page. When the link needs the IP address (it uses the
+      <code>[ip]</code> keyword) but none was detected for the tab, the toolbar
+      shows an <code>E</code> badge instead and hovering it explains the failure.
+    </div>
+
     <label for="uppercase">Formatting:</label>
     <div class="checkbox">
       <label for="uppercase">Show IP address in uppercase format</label>

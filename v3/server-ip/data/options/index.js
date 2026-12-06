@@ -41,13 +41,15 @@ chrome.storage.local.get({
   'uppercase': true,
   'ip-css': '',
   'whitelist': '',
-  'blacklist': ''
+  'blacklist': '',
+  'click': 'info'
 }, prefs => {
   document.getElementById('info').value = prefs.info;
   document.getElementById('uppercase').checked = prefs.uppercase;
   document.getElementById('ip-css').value = prefs['ip-css'];
   document.getElementById('whitelist').value = prefs.whitelist;
   document.getElementById('blacklist').value = prefs.blacklist;
+  document.getElementById('click').value = prefs.click;
 });
 
 // the lists are comma-separated so they must not contain new lines; typed
@@ -78,7 +80,8 @@ document.getElementById('save').addEventListener('click', () => {
   chrome.storage.local.set({
     'info': document.getElementById('info').value || 'https://webbrowsertools.com/whois-lookup/?query=[url]',
     'uppercase': document.getElementById('uppercase').checked,
-    'ip-css': document.getElementById('ip-css').value
+    'ip-css': document.getElementById('ip-css').value,
+    'click': document.getElementById('click').value
   }, () => {
     if (whiteErrors.length || blackErrors.length) {
       showToast(whiteErrors.concat(blackErrors).join(' | '), 'red', 4000);

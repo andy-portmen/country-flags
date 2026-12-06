@@ -135,6 +135,9 @@ const resolve = (data, url, tabId) => {
       return; // stale resolve: the tab has moved on
     }
     const expected = stripHash(current);
+    // a freshly processed document clears an error badge left behind by a
+    // failed toolbar click on the previous document
+    chrome.action.setBadgeText({tabId, text: ''});
     const {error} = data;
     let {ip} = data;
     const dc = data.country || data.registered_country;
@@ -313,8 +316,51 @@ chrome.webRequest.onResponseStarted.addListener(({tabId, ip, url}) => {
   'responseHeaders' // to prevent "No tab with id" error
 ]);
 
-/* clicking the toolbar button opens the options page to adjust the lists */
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+/* clicking the toolbar button opens the info link of the current tab or the
+   options page; the IP comes from the per-tab cache the webRequest listener
+   fills, and only keywords the link actually uses are required: a URL-only
+   lookup opens even when no IP was detected for the tab, anything missing is
+   reported on the toolbar badge instead of opening a broken lookup */
+chrome.action.onClicked.addListener(tab => chrome.storage.local.get({
+  'click': 'info',
+  'info': 'https://webbrowsertools.com/whois-lookup/?query=[url]',
+  'uppercase': true
+}, prefs => {
+  if (prefs.click === 'options') {
+    chrome.runtime.openOptionsPage();
+    return;
+  }
+  const ip = (cache[tab.id] || {}).ip;
+  const problems = [];
+  if (prefs.info.includes('[ip]') && !ip) {
+    problems.push('no IP address detected for this site');
+  }
+  if (prefs.info.includes('[url]') && !tab.url) {
+    problems.push('cannot access the URL of this tab');
+  }
+  if (problems.length !== 0) {
+    // per-tab badge and tooltip; resolve() clears the badge when the next
+    // document of this tab is processed
+    chrome.action.setBadgeText({tabId: tab.id, text: 'E'});
+    chrome.action.setBadgeBackgroundColor({tabId: tab.id, color: '#c75c5c'});
+    chrome.action.setTitle({tabId: tab.id, title: 'Server IP: ' + problems.join(', ')});
+    return;
+  }
+  // the replacements mirror data/ip/ip.js so both entry points to the same
+  // link produce identical URLs; also wipe an error badge left behind by an
+  // earlier failed click on this tab
+  let value = ip || '';
+  if (prefs.uppercase) {
+    value = value.toUpperCase();
+  }
+  chrome.action.setBadgeText({tabId: tab.id, text: ''});
+  chrome.tabs.create({
+    url: prefs.info
+      .replace(/\[ip\]/g, value)
+      .replace(/\[url\]/g, encodeURIComponent(tab.url)),
+    index: tab.index + 1
+  });
+}));
 
 chrome.runtime.onMessage.addListener((request, sender) => {
   // messages originate from the verify content script and the ip.html iframe,
