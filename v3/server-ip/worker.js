@@ -144,6 +144,30 @@ const isHTTP = url => {
   }
 };
 
+// per-tab toolbar icon: the flag of the resolved country (the same
+// <CODE>.png lookup the panel uses) or the manifest logo; the default is
+// restored wherever no flag is shown so a tab never carries the flag of a
+// previous document into the next one
+const defaultIcon = {
+  '16': 'data/icons/16.png',
+  '32': 'data/icons/32.png'
+};
+const setIcon = (tabId, flag) => {
+  if (!flag) {
+    chrome.action.setIcon({tabId, path: defaultIcon}, () => chrome.runtime.lastError);
+    return;
+  }
+  chrome.action.setIcon({tabId, path: 'data/ip/flags/' + flag + '.png'}, () => {
+    // a flag code the local bundle has no image for (territories the pack
+    // predates, codes added to newer GeoIP databases) must not leave the
+    // previous document's flag in place; the default logo shows instead,
+    // while the panel keeps using its error.png onerror fallback
+    if (chrome.runtime.lastError) {
+      setIcon(tabId);
+    }
+  });
+};
+
 const resolve = (data, url, tabId) => {
   // a slow resolution must not leak into the next document of this tab;
   // revalidate the tab's current URL before touching anything
@@ -174,7 +198,8 @@ const resolve = (data, url, tabId) => {
       'bottom': 20,
       'left': 30,
       'whitelist': '',
-      'blacklist': ''
+      'blacklist': '',
+      'flag-icon': false
     }, prefs => {
       if (!isAllowed(prefs.whitelist, prefs.blacklist, current)) {
         // use the toolbar tooltip to explain why nothing is displayed on this site
@@ -185,13 +210,18 @@ const resolve = (data, url, tabId) => {
           title: blocked ? 'Server IP is disabled on this site (blacklist match)' :
             'Server IP only displays on whitelisted sites and this site is not in the list'
         });
+        // nothing is displayed on this site, so the button must not keep a
+        // flag resolved for an earlier document of this tab either
+        setIcon(tabId);
         return;
       }
       if (!ip) {
         chrome.action.setTitle({tabId, title: 'Server IP: no IP address detected for this site'});
+        setIcon(tabId);
         return;
       }
       chrome.action.setTitle({tabId, title: 'Server IP'});
+      setIcon(tabId, prefs['flag-icon'] ? flag : '');
       if (prefs['uppercase']) {
         ip = ip.toUpperCase();
       }
@@ -235,6 +265,16 @@ const resolve = (data, url, tabId) => {
           const iframe = document.createElement('iframe');
           iframe.setAttribute('src', dest);
           iframe.dataset.serverIp = '';
+          // the host carries the panel into the top layer (Popover API): a
+          // top-layer element paints above the whole document regardless of
+          // any z-index the page uses, while in-document overlays (cookie
+          // banners with z-index 2147483647, appended after the panel) would
+          // otherwise win the DOM-order tie and paint on top. 'manual' keeps
+          // the panel from light-dismissing on outside clicks or the Esc key
+          const host = document.createElement('div');
+          host.dataset.serverIp = '';
+          host.setAttribute('popover', 'manual');
+          host.append(iframe, span);
           // keep the panel inside the viewport: the stored position can be
           // stale (the window was resized) or off-screen (parked there by an
           // older build that only clamped at 0); the iframe is 24px tall
@@ -289,11 +329,16 @@ const resolve = (data, url, tabId) => {
             document.addEventListener('mousemove', move);
           });
           if (document.body) {
-            document.body.append(iframe, span);
+            document.body.append(host);
+            // top layer only accepts one placement request; a rejection (e.g.
+            // an engine without Popover API support) just leaves the panel in
+            // the document, where its z-index rules still apply
+            host.showPopover?.();
           }
           else {
             document.addEventListener('DOMContentLoaded', () => {
-              document.body.append(iframe, span);
+              document.body.append(host);
+              host.showPopover?.();
             });
           }
         },

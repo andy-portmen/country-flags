@@ -42,7 +42,8 @@ chrome.storage.local.get({
   'ip-css': '',
   'whitelist': '',
   'blacklist': '',
-  'click': 'info'
+  'click': 'info',
+  'flag-icon': false
 }, prefs => {
   document.getElementById('info').value = prefs.info;
   document.getElementById('uppercase').checked = prefs.uppercase;
@@ -50,6 +51,7 @@ chrome.storage.local.get({
   document.getElementById('whitelist').value = prefs.whitelist;
   document.getElementById('blacklist').value = prefs.blacklist;
   document.getElementById('click').value = prefs.click;
+  document.getElementById('flag-icon').checked = prefs['flag-icon'];
 });
 
 // the lists are comma-separated so they must not contain new lines; typed
@@ -81,7 +83,8 @@ document.getElementById('save').addEventListener('click', () => {
     'info': document.getElementById('info').value || 'https://webbrowsertools.com/whois-lookup/?query=[url]',
     'uppercase': document.getElementById('uppercase').checked,
     'ip-css': document.getElementById('ip-css').value,
-    'click': document.getElementById('click').value
+    'click': document.getElementById('click').value,
+    'flag-icon': document.getElementById('flag-icon').checked
   }, () => {
     if (whiteErrors.length || blackErrors.length) {
       showToast(whiteErrors.concat(blackErrors).join(' | '), 'red', 4000);

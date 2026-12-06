@@ -42,6 +42,20 @@ database actually emits had no icon. Current coverage:
   falls back to `error.png` via an `onerror` handler instead of rendering a
   broken image.
 
+## Toolbar icon
+
+An off-by-default toggle on the options page ("Toolbar Icon") makes the
+toolbar button of each tab take the flag of the country the server IP
+resolves to — the same 2-letter code lookup the panel uses, set per tab by
+[`worker.js`](worker.js)'s `resolve()` so every resolution path (main-frame
+request, xDNS fallback, verify retry) updates it.
+
+The default logo is restored on every processed document that shows no flag:
+the toggle is off, the IP or its country is unknown, or the site is excluded
+by the whitelist/blacklist. A flag code the bundled set has no image for
+leaves the default logo in place as well (the panel keeps falling back to
+`error.png` there). Tooltip and click action are unchanged.
+
 ## GeoIP lookup
 
 The database is parsed by a vendored copy of

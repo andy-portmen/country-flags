@@ -40,6 +40,19 @@
       <input type="checkbox" id="uppercase">
     </div>
 
+    <label for="flag-icon">Toolbar Icon:</label>
+    <div class="checkbox">
+      <label for="flag-icon">Display the country flag of the resolved IP on the toolbar button</label>
+      <input type="checkbox" id="flag-icon">
+    </div>
+
+    <div class="comment">
+      When enabled, the toolbar button of each tab takes the flag of the country the
+      server IP resolves to. The default logo is restored on tabs where no flag can be
+      shown: the IP is unknown, or the site is excluded by the whitelist/blacklist.
+      The click action of the button is not affected.
+    </div>
+
     <label for="ip-css">Styling:</label>
     <textarea id="ip-css" class="controls" placeholder="Use CSS rules to style the IP iframe (e.g. body {background-color: red;})"></textarea>
 

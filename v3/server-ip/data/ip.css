@@ -1,4 +1,21 @@
 @layer {
+  /* host of the panel: carried into the top layer via popover="manual" (see
+     the injected func in worker.js). Top-layer elements paint above the whole
+     document regardless of page z-index. 'all: initial' wipes UA popover
+     styling too, so the display it needs for the open state is restored right
+     after; both declarations are needed in this order */
+  div[data-server-ip] {
+    all: initial !important;
+    display: block !important;
+  }
+  /* the backdrop must neither dim nor intercept clicks meant for the page
+     (older engines that disallow pointer-events on ::backdrop ignore the
+     declaration; their UA sheet already renders popovers' backdrop as
+     transparent and click-through) */
+  div[data-server-ip]::backdrop {
+    background: transparent !important;
+    pointer-events: none !important;
+  }
   iframe[data-server-ip] {
     all: initial;
     z-index: calc(infinity) !important;
