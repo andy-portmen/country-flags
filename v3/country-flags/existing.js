@@ -24,10 +24,17 @@
             timeStamp: Date.now(),
             statusLine: d.statusLine
           })).catch(async e => {
-            await pp.set(tab.id, {
-              error: e.message
-            });
-            update(tab.id, 'xDNS:existing:rejected', tab);
+            const o = await pp.get(tab.id) || {};
+            const stored = {
+              ...o,
+              url: tab.url,
+              hostname: new URL(tab.url).hostname,
+              error: e.message,
+              frames: o.frames || {}
+            };
+
+            await pp.set(tab.id, stored);
+            update(tab.id, 'xDNS:existing:rejected', stored);
             console.warn('Cannot resolve using xDNS', tab.url, e.message);
           });
         }

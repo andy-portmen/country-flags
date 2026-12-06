@@ -113,8 +113,8 @@ const update = (tabId, reason, tab) => {
       title += utils.translate('bgCountry') + ': ' + utils.translate('country_' + country);
       title += '\n' + utils.translate('bgHost') + ': ' + tab.hostname;
     }
-    title += '\n' + utils.translate('bgIP') + ': ' + tab.ip;
-    title += '\n' + utils.translate('bgStatusLine') + ': ' + tab.statusLine;
+    title += '\n' + utils.translate('bgIP') + ': ' + (tab.ip || 'N/A');
+    title += '\n' + utils.translate('bgStatusLine') + ': ' + (tab.statusLine || 'N/A');
 
     title += '\n\n' + utils.translate('bgResolveMethod') + ': ' + reason;
 
@@ -390,8 +390,13 @@ chrome.webNavigation.onCommitted.addListener(async d => {
     });
   }
   catch (e) {
+    const stored = await pp.get(tabId) || {};
     const tab = {
-      error: e.message
+      ...stored,
+      url,
+      hostname: new URL(url).hostname,
+      error: e.message,
+      frames: stored.frames || {}
     };
 
     await pp.set(tabId, tab);
