@@ -53,27 +53,38 @@ document.addEventListener('click', ({target}) => {
     }, granted => {
       if (granted || chrome.downloads) {
         notify.show('info', 'Looking for the latest version of the native-client', 60000);
-        const req = new window.XMLHttpRequest();
-        req.open('GET', 'https://api.github.com/repos/andy-portmen/native-client/releases/latest');
-        req.responseType = 'json';
-        req.onload = () => {
-          chrome.downloads.download({
-            filename: os + '.zip',
-            url: req.response.assets.filter(a => a.name === os + '.zip')[0].browser_download_url
-          }, () => {
-            notify.show('success', 'Download is started. Extract and install when it is done');
-            window.setTimeout(() => {
-              notify.destroy();
-              document.body.dataset.step = 1;
-            }, 3000);
-          });
-        };
-        req.onerror = () => {
-          notify('error', 'Something went wrong! Please download the package manually');
+        const onError = () => {
+          notify.show('error', 'Something went wrong! Please download the package manually');
           window.setTimeout(() => {
             window.open('https://github.com/andy-portmen/native-client/releases');
           }, 5000);
         };
+        const req = new window.XMLHttpRequest();
+        req.open('GET', 'https://api.github.com/repos/andy-portmen/native-client/releases/latest');
+        req.responseType = 'json';
+        req.onload = () => {
+          const assets = (req.status === 200 && req.response && req.response.assets) || [];
+          const asset = assets.filter(a => a.name === os + '.zip')[0];
+          if (asset) {
+            chrome.downloads.download({
+              filename: os + '.zip',
+              url: asset.browser_download_url
+            }, downloadId => {
+              if (downloadId === undefined || chrome.runtime.lastError) {
+                return onError();
+              }
+              notify.show('success', 'Download is started. Extract and install when it is done');
+              window.setTimeout(() => {
+                notify.destroy();
+                document.body.dataset.step = 1;
+              }, 3000);
+            });
+          }
+          else {
+            onError();
+          }
+        };
+        req.onerror = onError;
         req.send();
       }
       else {
