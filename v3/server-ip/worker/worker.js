@@ -56,9 +56,10 @@
         }
         catch (e) {
           // a corrupt cached database must not poison this session; drop it
-          // and fall back to the bundled one
+          // and fall back to the bundled one; a failing delete itself must
+          // not abort the fallback
           console.warn('cached GeoLite2-Country.db is not usable', e);
-          await cache.delete(m);
+          await cache.delete(m).catch(() => {});
         }
       }
       if (!isLoaded) {
@@ -73,8 +74,9 @@
           console.warn('GeoLite2-Country.db updated', m);
         }
         catch (e) {
-          // do not keep a fresh but unusable download in the cache
-          await cache.delete(m);
+          // do not keep a fresh but unusable download in the cache; a
+          // failing delete must not turn this into a hard failure
+          await cache.delete(m).catch(() => {});
           console.warn('database updating is failed', e);
         }
       }
@@ -83,6 +85,11 @@
       console.warn('GeoIP initialization is failed', e);
       fail('Cannot load the GeoIP database; ' + (e.message || e));
     }
+  // the rejection of caches.open itself must not leave queued requests
+  // hanging until the 128-cap drops them
+  }).catch(e => {
+    console.warn('GeoIP initialization is failed', e);
+    fail('Cannot load the GeoIP database; ' + (e.message || e));
   });
 
   self.perform = (data, c) => {

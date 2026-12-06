@@ -4,7 +4,12 @@
 
 chrome.alarms.onAlarm.addListener(async a => {
   if (a.name === 'clear-cache') {
-    const cache = await caches.open('cache');
+    // a rejected caches.open must not surface as an unhandled rejection;
+    // the periodic clear is a maintenance task and can simply be skipped
+    const cache = await caches.open('cache').catch(() => null);
+    if (cache === null) {
+      return;
+    }
     for (const key of await cache.keys()) {
       cache.delete(key);
     }
