@@ -15,6 +15,7 @@ if (typeof importScripts !== 'undefined') {
 }
 
 // the origin that requests issued by this extension itself carry as initiator
+// (Chromium) or originUrl/documentUrl (Gecko, which does not expose initiator)
 const selfOrigin = new URL(chrome.runtime.getURL('')).origin;
 
 // xDNS jobs currently in flight, keyed by the origin they resolve for
@@ -38,12 +39,21 @@ const xDNSRun = (origin, href) => new Promise((resolve, reject) => {
     // only accept requests issued by this extension itself: an XHR from any
     // page carries that page's tab id, and fetches issued by the page's own
     // service worker report tabId -1 as well, so the extension's origin must
-    // also be verified as the initiator
-    let own = false;
-    try {
-      own = d.tabId === -1 && new URL(d.initiator).origin === selfOrigin;
-    }
-    catch (e) {}
+    // also be verified. Chromium reports it as the request initiator; Gecko
+    // does not support initiator at all, but its own fetches from the event
+    // page report the extension's URL as originUrl and documentUrl, while
+    // page-driven requests positively identify a web origin in those fields
+    const ownOrigin = u => {
+      try {
+        return new URL(u).origin === selfOrigin;
+      }
+      catch (e) {
+        return false;
+      }
+    };
+    const own = d.tabId === -1 && (
+      ownOrigin(d.initiator) || ownOrigin(d.originUrl) || ownOrigin(d.documentUrl)
+    );
     if (own) {
       done(d);
     }
