@@ -52,7 +52,8 @@ const add = (name, template, url, expected, obj) => cases.push(
 );
 
 // a URL carrying replacement-pattern sequences must survive verbatim
-// (replace() rejects non-http(s) tab URLs, so the samples stay anchored)
+// (the samples use readable http(s) tab URLs so the URL-access guard stays
+// out of the way)
 const dirty = 'https://example.com/a$&b?q=$$x';
 add('$& is not expanded', 'https://svc.com/s?u=[url]', dirty,
   'https://svc.com/s?u=' + dirty);
@@ -106,17 +107,18 @@ cases.push(() => {
   }
 });
 
-// privileged pages (chrome://, the Web Store, other extensions, file://) do
-// not disclose tab.url to the extension; replace() must throw a friendly
-// error instead of interpolating the string "undefined" into the target
+// pages whose URL the extension cannot read (chrome://, the Web Store, other
+// extensions — tab.url arrives as undefined) must produce a friendly error
+// instead of interpolating the string "undefined" into the target; only
+// templates that actually consume a tab-derived value throw
 const inaccessible = [
-  ['[url] on a privileged page', 'https://svc.com/s?u=[url]'],
-  ['[enurl] on a privileged page', 'https://svc.com/s?u=[enurl]'],
-  ['[host] on a privileged page', 'https://svc.com/w?h=[host]'],
-  ['[curl] on a privileged page', 'https://svc.com/c?u=[curl]']
+  ['[url] on an unreadable page', 'https://svc.com/s?u=[url]'],
+  ['[enurl] on an unreadable page', 'https://svc.com/s?u=[enurl]'],
+  ['[host] on an unreadable page', 'https://svc.com/w?h=[host]'],
+  ['[curl] on an unreadable page', 'https://svc.com/c?u=[curl]']
 ];
 cases.push(() => {
-  for (const t of [tab(undefined), tab(''), tab('chrome://settings/'), tab('about:blank'), tab('chrome-extension://abc/options.html')]) {
+  for (const t of [tab(undefined), tab('')]) {
     for (const [name, template] of inaccessible) {
       try {
         replace(template, t, {ip: '1.2.3.4'});
@@ -130,6 +132,42 @@ cases.push(() => {
   }
   // plain http(s) URLs must keep working through the guard
   check('guard passes https through', replace('https://svc.com/s?u=[url]', tab('https://example.com/'), null), 'https://svc.com/s?u=https://example.com/');
+});
+
+// services without a tab-derived placeholder must keep working on pages
+// whose URL the extension cannot read ("What is my IP" regression guard)
+cases.push(() => {
+  for (const t of [tab(undefined), tab(''), tab('chrome://settings/'), tab('file:///tmp/x')]) {
+    check('placeholder-free on an unreadable page',
+      replace('https://webbrowsertools.com/ip-address/', t, null),
+      'https://webbrowsertools.com/ip-address/');
+  }
+  // [ip] comes from the session record, not from tab.url
+  check('[ip] on an unreadable page',
+    replace('https://svc.com/i?ip=[ip]', tab(undefined), {ip: '1.2.3.4'}),
+    'https://svc.com/i?ip=1.2.3.4');
+});
+
+// a readable non-http(s) URL (file:// with granted file access, the
+// extension's own pages) interpolates as-is; [host] yields an empty hostname.
+// There is deliberately no scheme check: the guard answers "is the URL
+// readable", not "is it http(s)"
+cases.push(() => {
+  check('[url] on a file:// tab',
+    replace('https://svc.com/s?u=[url]', tab('file:///home/u/a b.txt'), null),
+    'https://svc.com/s?u=file:///home/u/a b.txt');
+  check('[enurl] on a file:// tab',
+    replace('https://svc.com/s?u=[enurl]', tab('file:///home/u/a b.txt'), null),
+    'https://svc.com/s?u=' + encodeURIComponent('file:///home/u/a b.txt'));
+  check('[curl] on a file:// tab',
+    replace('https://svc.com/s?u=[curl]', tab('file:///home/u/a b.txt?q=1'), null),
+    'https://svc.com/s?u=file:///home/u/a b.txt');
+  check('[host] on a file:// tab',
+    replace('https://svc.com/w?h=[host]', tab('file:///home/u/a.txt'), null),
+    'https://svc.com/w?h=');
+  check('[url] on a readable non-http(s) URL',
+    replace('https://svc.com/s?u=[url]', tab('about:blank'), null),
+    'https://svc.com/s?u=about:blank');
 });
 
 // "post:" templates are rewritten into the internal form poster; the

@@ -161,11 +161,15 @@ chrome.runtime.onMessage.addListener(request => {
 const replace = (url, tab, obj) => {
   // the extension requests neither the "tabs" permission nor host
   // permissions beyond "*://*/*" (http/https only), so on privileged pages
-  // (chrome://, the Web Store, other extensions, file://) tab.url is
-  // undefined; without this guard "[url]" silently interpolates the string
-  // "undefined" into the target URL and "[host]" throws an opaque TypeError
-  // from the URL constructor
-  if (typeof tab.url !== 'string' || /^https?:/i.test(tab.url) === false) {
+  // (chrome://, the Web Store, other extensions) tab.url is undefined. Only
+  // templates that interpolate a tab-derived value need that URL to be
+  // readable: placeholder-free services (e.g. "What is my IP") and file://
+  // tabs (whose URL interpolates as-is once file access is granted) keep
+  // working on pages whose URL the extension cannot see. Without this guard
+  // "[url]" would silently interpolate the string "undefined" into the
+  // target URL and "[host]" would throw an opaque TypeError from the URL
+  // constructor
+  if (/(\[|%5B)(url|enurl|host|curl)(\]|%5D)/.test(url) && !tab.url) {
     throw Error('cannot access the URL of this page');
   }
   if (url.startsWith('post:')) {
