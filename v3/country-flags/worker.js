@@ -186,11 +186,11 @@ const update = (tabId, reason, tab) => {
 
     title += '\n\n' + utils.translate('bgResolveMethod') + ': ' + reason;
 
-    const connecteds = Object.keys(tab.frames || {});
+    const connecteds = Object.entries(tab.frames || {});
     if (connecteds.length) {
       title += `\n\n${utils.translate('bgFrames')}:\n`;
-      connecteds.forEach((ip, i) => {
-        title += tab.frames[ip].country + ' -> ' + tab.frames[ip].hostname + ` (${ip})` + (i !== connecteds.length - 1 ? '\n' : '');
+      connecteds.forEach(([key, frame], i) => {
+        title += (frame.country || 'N/A') + ' -> ' + frame.hostname + ` (${frame.ip || key})` + (i !== connecteds.length - 1 ? '\n' : '');
       });
     }
     //
@@ -266,21 +266,26 @@ const resolve = (tabId, ip, tab, reason) => {
         return;
       }
       const top = t.ip === ip;
+      // entries are keyed by the ip + hostname pair, so several frames can
+      // share one IP; all of them receive the answer of this lookup
+      const matches = Object.entries(t.frames || {})
+        .filter(([key, frame]) => (frame.ip || key) === ip)
+        .map(([, frame]) => frame);
       if (error) {
         if (top) {
           t.error = error;
         }
-        else if (t.frames && t.frames[ip]) {
-          t.frames[ip].error = error;
-        }
+        matches.forEach(frame => {
+          frame.error = error;
+        });
       }
       if (country) {
         if (top) {
           t.country = country;
         }
-        if (t.frames && t.frames[ip]) {
-          t.frames[ip].country = country;
-        }
+        matches.forEach(frame => {
+          frame.country = country;
+        });
       }
       return t;
     });
@@ -322,14 +327,34 @@ const onResponseStarted = async d => {
         }
         t.frames = t.frames || {};
         const fip = obj.ip || ip;
-        if (t.frames[fip]) {
+        // entries are keyed by the ip + hostname pair so that distinct
+        // frames behind one shared IP (e.g. two hosts on the same CDN edge)
+        // do not collapse into each other
+        const key = fip + ' ' + hostname;
+        // a frame whose private IP got resolved to a public one through
+        // native DNS re-keys its existing entry instead of appending a
+        // second one
+        const moved = obj.ip && obj.ip !== ip && Object.entries(t.frames)
+          .find(([, frame]) => frame.hostname === hostname && frame.ip === ip);
+        if (moved) {
+          const [oldKey, frame] = moved;
+          delete t.frames[oldKey];
+          frame.ip = fip;
+          if (obj.country) {
+            frame.country = obj.country;
+          }
+          t.frames[key] = frame;
+          return t;
+        }
+        if (t.frames[key]) {
           return;
         }
-        t.frames[fip] = {
+        t.frames[key] = {
+          ip: fip,
           hostname
         };
         if (obj.country) {
-          t.frames[fip].country = obj.country;
+          t.frames[key].country = obj.country;
         }
       }
       else {
