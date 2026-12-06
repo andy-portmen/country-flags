@@ -71,8 +71,45 @@
   let requests = [];
   let initializing = null; // the in-flight initialization, if any
   let failedAt = 0; // when the last initialization failed
+  let loadingOld = null; // the in-flight on-demand load of the fallback database, if any
 
-  // Fetch and validate both databases. The returned promise never
+  // Load the bundled fallback database on demand. The eager load of a run
+  // without a current database and the deferred load started by the first
+  // lookup that the current database cannot resolve both share this
+  // loader, so concurrent lookups trigger a single fetch. The returned
+  // promise never rejects; it resolves to the ready instance or to
+  // undefined and the memo is dropped once the load settles, so a failed
+  // load is retried by the next unresolvable lookup
+  const loadOld = () => {
+    if (loadingOld) {
+      return loadingOld;
+    }
+    const promise = (async () => {
+      try {
+        const r = await fetch('/data/assets/GeoLite2-Country-Old.db');
+        if (r.ok) {
+          jGeoIPs[1] = validate(1, await r.arrayBuffer());
+        }
+        else {
+          throw Error('response is not ok ' + r.status);
+        }
+      }
+      catch (e) {
+        console.warn('old database is rejected', e);
+      }
+      return jGeoIPs[1];
+    })();
+    loadingOld = promise;
+    promise.then(() => {
+      if (loadingOld === promise) {
+        loadingOld = null;
+      }
+    });
+    return promise;
+  };
+
+  // Fetch and validate the current database and, only when it is not
+  // available, the fallback database. The returned promise never
   // rejects; a total failure is reported to the queued requests and a
   // retry is scheduled after the cool-down
   // https://github.com/andy-portmen/country-flags/issues/72
@@ -116,18 +153,12 @@
       }
     }
 
-    // slot 1 is the bundled old database used as a fallback
-    try {
-      const r = await fetch('/data/assets/GeoLite2-Country-Old.db');
-      if (r.ok) {
-        jGeoIPs[1] = validate(1, await r.arrayBuffer());
-      }
-      else {
-        throw Error('response is not ok ' + r.status);
-      }
-    }
-    catch (e) {
-      console.warn('old database is rejected', e);
+    // slot 1 is the bundled old database used as a fallback. It is only
+    // loaded eagerly when no current database is available (it becomes
+    // the primary); otherwise the first lookup that the current database
+    // cannot resolve starts its on-demand load
+    if (!jGeoIPs[0]) {
+      await loadOld();
     }
 
     require.files = [];
@@ -197,10 +228,34 @@
     if (isLoaded) {
       try {
         const obj = (jGeoIPs[0] && jGeoIPs[0].getRecord(data.ip)) ||
-          (jGeoIPs[1] && jGeoIPs[1].getRecord(data.ip)) || {
-          error: 'Cannot resolve this IP'
-        };
-        c(Object.assign(obj, data));
+          (jGeoIPs[1] && jGeoIPs[1].getRecord(data.ip));
+        if (obj) {
+          c(Object.assign(obj, data));
+        }
+        else if (jGeoIPs[1]) {
+          // both databases are loaded and neither one knows this IP
+          c(Object.assign({
+            error: 'Cannot resolve this IP'
+          }, data));
+        }
+        else {
+          // the current database cannot resolve this IP and the fallback
+          // database is not loaded; the shared on-demand load answers
+          // every pending lookup once it is ready
+          loadOld().then(geo => {
+            try {
+              c(Object.assign((geo && geo.getRecord(data.ip)) || {
+                error: 'Cannot resolve this IP'
+              }, data));
+            }
+            catch (e) {
+              c({
+                tabId: data.tabId,
+                error: e.message
+              });
+            }
+          });
+        }
       }
       catch (e) {
         c({
