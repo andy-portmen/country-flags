@@ -419,9 +419,21 @@ chrome.runtime.onMessage.addListener((request, sender) => {
         // fetch itself must not run on sites the user opted out of since it
         // re-downloads the full page
         if (isAllowed(prefs.whitelist, prefs.blacklist, url)) {
-          xDNS(url).then(d => self.perform({
-            ip: d.ip
-          }, data => resolve(data, url, tabId))).catch(e => console.warn('xDNS failed to get IP address', e));
+          xDNS(url).then(d => {
+            // remember the fallback IP so the toolbar click sees the same
+            // value the panel displays; skip the write when the tab has
+            // moved on since the verify: the new document's own main_frame
+            // event owns the cache now
+            if (d.ip && (!cache[tabId] || stripHash(cache[tabId].url) === stripHash(url))) {
+              cache[tabId] = {
+                url,
+                ip: d.ip
+              };
+            }
+            return self.perform({
+              ip: d.ip
+            }, data => resolve(data, url, tabId));
+          }).catch(e => console.warn('xDNS failed to get IP address', e));
         }
       });
     }
