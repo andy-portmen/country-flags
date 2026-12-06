@@ -63,9 +63,10 @@ const platform = new Promise(resolve => chrome.runtime.getPlatformInfo(resolve))
 // layer reports its failure. A missing or crashed host delivers either
 // callback(undefined) with chrome.runtime.lastError set or a rejected
 // promise; both are normalized into a response object so that the title
-// of the tab is always updated. A rejecting thenable returned beside the
-// callback is drained so that it does not surface as an unhandled
-// rejection.
+// of the tab is always updated. A thenable returned beside the callback
+// is drained as well: its rejection is normalized and its resolution
+// feeds done() so that a binding that settles the promise without ever
+// invoking the callback still updates the title.
 const exec = (cmd, env, callback) => {
   if (!chrome.runtime.sendNativeMessage) {
     return callback({
@@ -103,9 +104,12 @@ const exec = (cmd, env, callback) => {
     } : undefined));
   });
   // a binding that returns a promise in addition to invoking the
-  // callback must not leave a rejected promise unobserved
+  // callback must not leave either channel unobserved: the rejection is
+  // normalized like a failed callback and the resolution feeds the same
+  // response into done() in case the callback is never invoked (the
+  // once-guard turns the double delivery into a no-op)
   if (r && typeof r.catch === 'function') {
-    r.catch(e => done({
+    r.then(o => done(o), e => done({
       stderr: e.message || String(e)
     }));
   }

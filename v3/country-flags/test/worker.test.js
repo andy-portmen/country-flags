@@ -453,6 +453,27 @@ const MAIN = {
     env5.native.reply({stdout: 'OLD-OUTPUT'});
     check('the stale exec does not overwrite the title', env5.titles.length, 1);
     check('the stale exec output is not applied', env5.titles[0].title.includes('OLD-OUTPUT'), false);
+
+    // 4f. promise-form success with the callback withheld: a binding that
+    //     resolves the thenable without ever invoking the callback must
+    //     still update the title through the resolution path
+    const env6 = boot();
+    env6.local.set('custom-command', 'echo [ip]');
+    env6.native.returnValue = Promise.resolve({stdout: 'PROMISE-OUTPUT'});
+    await env6.fire({...MAIN, timeStamp: 1000});
+    await new Promise(resolve => setImmediate(resolve));
+    check('a resolved native promise without a callback updates the title', env6.titles.length, 1);
+    check('the resolved promise output is appended to the title', env6.titles[0].title.includes('PROMISE-OUTPUT'), true);
+
+    // 4g. promise-form success beside a callback delivery (Firefox dual
+    //     delivery): the once-guard must keep the title at one update
+    const env7 = boot();
+    env7.local.set('custom-command', 'echo [ip]');
+    env7.native.returnValue = Promise.resolve({stdout: 'DUAL-OUTPUT'});
+    await env7.fire({...MAIN, timeStamp: 1000});
+    env7.native.reply({stdout: 'DUAL-OUTPUT'});
+    check('a double native success sets the title once', env7.titles.length, 1);
+    check('the double delivery output is applied', env7.titles[0].title.includes('DUAL-OUTPUT'), true);
   }
 
   // 5. a sub_frame that reads its generation while the write of its own
