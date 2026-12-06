@@ -323,6 +323,31 @@
     "optionsShowFromCache": {
         "message": "When the browser does not get the top frame element from the internet, show the \"c\" badge text"
     },
+    "optionsImportSize": {
+        "message": "The file is too large. The maximum allowed size is 1MB."
+    },
+    "optionsImportInvalid": {
+        "message": "The selected file does not contain valid preferences."
+    },
+    "optionsImportKey": {
+        "message": "Invalid value for \"$KEY$\". Nothing was imported.",
+        "placeholders": {
+            "key": {
+                "content": "$1"
+            }
+        }
+    },
+    "optionsImportEmpty": {
+        "message": "No importable preference was found in the file."
+    },
+    "optionsImportSensitive": {
+        "message": "The preferences file requests these security-sensitive settings:\n\n$LIST$\n\nImport them?",
+        "placeholders": {
+            "list": {
+                "content": "$1"
+            }
+        }
+    },
     "country_AF": {
         "message": "Afghanistan"
     },

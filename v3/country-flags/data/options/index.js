@@ -182,6 +182,92 @@ document.getElementById('export').addEventListener('click', async () => {
   }).dispatchEvent(new MouseEvent('click'));
   setTimeout(() => URL.revokeObjectURL(objectURL));
 });
+// import preferences; files from untrusted sources must not be able to inject
+// arbitrary storage keys, so everything is checked against this allow-list.
+// Unknown keys are dropped; a known key with an unexpected type or an
+// out-of-range value aborts the whole import (nothing gets written)
+const IMPORT_SIZE = 1e6; // storage.local quota is about 10MB; a real export is a few KB
+const IMPORT_SCHEMA = Object.assign(Object.create(null),
+  Object.fromEntries(Object.entries(services.urls).map(([key]) => [key, {
+    type: 'string',
+    max: 2048
+  }])),
+  Object.fromEntries(services.menuitems().map(key => [key, {type: 'boolean'}])), {
+    'custom-cmd-1-title': {type: 'string', max: 128},
+    'custom-cmd-2-title': {type: 'string', max: 128},
+    'custom-cmd-3-title': {type: 'string', max: 128},
+    'custom-cmd-4-title': {type: 'string', max: 128},
+    'custom-cmd-5-title': {type: 'string', max: 128},
+    // security-sensitive; both require an explicit confirmation on import
+    'custom-command': {type: 'string', max: 2048},
+    'dns': {type: 'boolean'},
+    'display-delay': {type: 'number', min: 0, max: 600},
+    'page-action-type': {
+      type: 'enum',
+      values: ['ip-host', 'host', 'options-page', 'display-tooltip', 'copy-tooltip']
+    },
+    'observer-types': {type: 'array', min: 1, values: ['main_frame', 'sub_frame']},
+    'sorting': {type: 'array', values: services.names},
+    'open-in-background': {type: 'boolean'},
+    'open-adjacent': {type: 'boolean'},
+    'faqs': {type: 'boolean'},
+    'show-from-cache': {type: 'boolean'},
+    'other-services': {type: 'boolean'},
+    'periodInMinutes': {type: 'number', min: 0.5, max: 10080},
+    'last-update': {type: 'number', min: 0},
+    'width': {type: 'number', min: 1, max: 8000},
+    'height': {type: 'number', min: 1, max: 8000},
+    'left': {type: 'number', min: -100000, max: 100000},
+    'top': {type: 'number', min: -100000, max: 100000},
+    'window.width': {type: 'number', min: 1, max: 8000},
+    'window.height': {type: 'number', min: 1, max: 8000},
+    'window.left': {type: 'number', min: -100000, max: 100000},
+    'window.top': {type: 'number', min: -100000, max: 100000}
+  });
+
+const check = (rule, value) => {
+  switch (rule.type) {
+    case 'string':
+      return typeof value === 'string' && (rule.max === undefined || value.length <= rule.max);
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value) &&
+        (rule.min === undefined || value >= rule.min) &&
+        (rule.max === undefined || value <= rule.max);
+    case 'enum':
+      return rule.values.indexOf(value) !== -1;
+    case 'array':
+      return Array.isArray(value) && value.length >= (rule.min || 0) &&
+        value.every(v => rule.values.indexOf(v) !== -1);
+  }
+};
+
+const validate = json => {
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+    throw Error(_('optionsImportInvalid'));
+  }
+  const clean = {};
+  const dropped = [];
+  for (const [key, value] of Object.entries(json)) {
+    if (Object.hasOwn(IMPORT_SCHEMA, key) === false) {
+      dropped.push(key);
+    }
+    else if (check(IMPORT_SCHEMA[key], value) === false) {
+      throw Error(chrome.i18n.getMessage('optionsImportKey', key));
+    }
+    else {
+      clean[key] = value;
+    }
+  }
+  return {clean, dropped};
+};
+
+const flash = (message, period = 3000) => {
+  info.textContent = message;
+  setTimeout(() => info.textContent = '', period);
+};
+
 document.getElementById('import').addEventListener('click', () => {
   const input = document.createElement('input');
   input.style.display = 'none';
@@ -191,20 +277,64 @@ document.getElementById('import').addEventListener('click', () => {
   document.body.appendChild(input);
   input.initialValue = input.value;
   input.onchange = () => {
-    if (input.value !== input.initialValue) {
-      const file = input.files[0];
-      if (file.size > 100e6) {
-        return console.warn('The file is too large!');
-      }
-      const reader = new FileReader();
-      reader.onloadend = async event => {
-        input.remove();
-        const json = JSON.parse(event.target.result);
-        await chrome.storage.local.set(json);
-        chrome.runtime.reload();
-      };
-      reader.readAsText(file, 'utf-8');
+    const file = input.value !== input.initialValue ? input.files[0] : null;
+    input.remove();
+    if (!file) {
+      return;
     }
+    if (file.size > IMPORT_SIZE) {
+      return flash(_('optionsImportSize'));
+    }
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        if (reader.error) {
+          throw Error(_('optionsImportInvalid'));
+        }
+        let json;
+        try {
+          json = JSON.parse(reader.result);
+        }
+        catch (e) {
+          throw Error(_('optionsImportInvalid'));
+        }
+        const {clean, dropped} = validate(json);
+        if (dropped.length) {
+          console.warn('skipped unknown keys', dropped);
+        }
+        // native DNS and the custom command are consent-gated in the UI;
+        // never apply them silently from an imported file
+        const armed = [];
+        if (clean.dns === true) {
+          armed.push(_('optionsNative'));
+        }
+        if (clean['custom-command']) {
+          armed.push(clean['custom-command']);
+        }
+        if (armed.length) {
+          const granted = confirm(chrome.i18n.getMessage('optionsImportSensitive', armed.join('\n')));
+          if (!granted) {
+            if (clean.dns === true) {
+              delete clean.dns;
+            }
+            if (clean['custom-command']) {
+              delete clean['custom-command'];
+            }
+          }
+        }
+        if (Object.keys(clean).length === 0) {
+          return flash(_('optionsImportEmpty'));
+        }
+        await chrome.storage.local.set(clean);
+        flash(_('optionsMSG'), 750);
+        chrome.runtime.reload();
+      }
+      catch (e) {
+        console.warn('import', e);
+        flash(e.message || _('optionsImportInvalid'));
+      }
+    };
+    reader.readAsText(file, 'utf-8');
   };
   input.click();
 });
