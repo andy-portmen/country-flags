@@ -85,7 +85,7 @@ const boot = () => {
     }
   });
 
-  const events = {
+  const makeEvents = () => ({
     listeners: [],
     addListener(fn) {
       this.listeners.push(fn);
@@ -96,6 +96,38 @@ const boot = () => {
         this.listeners.splice(index, 1);
       }
     }
+  });
+  // webRequest and webNavigation deliver their events independently; the
+  // tests dispatch them one by one through fire/fireCommit
+  const events = makeEvents();
+  const navEvents = makeEvents();
+
+  // chrome.storage.session behind a pause switch. While held, every read,
+  // write and removal waits for release, so a test can stop a mutation in
+  // the middle of the chain and let a later event observe the uncommitted
+  // state
+  const gate = {
+    held: false,
+    waiting: [],
+    hold() {
+      this.held = true;
+    },
+    release() {
+      this.held = false;
+      this.waiting.splice(0).forEach(run => run());
+    }
+  };
+  const gated = (fn, ...args) => {
+    if (!gate.held) {
+      return Promise.resolve(fn(...args));
+    }
+    return new Promise(resolve => gate.waiting.push(() => resolve(fn(...args))));
+  };
+  const sessionArea = area(session);
+  const sessionBox = {
+    get: (...args) => gated(sessionArea.get, ...args),
+    set: (...args) => gated(sessionArea.set, ...args),
+    remove: (...args) => gated(sessionArea.remove, ...args)
   };
 
   const sandbox = {
@@ -144,9 +176,9 @@ const boot = () => {
       },
       tabs: {onRemoved: {addListener: () => {}}},
       webRequest: {onResponseStarted: events},
-      webNavigation: {onCommitted: {addListener: () => {}}},
+      webNavigation: {onCommitted: navEvents},
       storage: {
-        session: area(session),
+        session: sessionBox,
         local: area(localStore),
         onChanged: {addListener: () => {}}
       },
@@ -162,10 +194,22 @@ const boot = () => {
     performCalls.push(data);
     c(answer(data));
   };
-  // one setImmediate drains every microtask the event set in motion
-  const settle = () => new Promise(resolve => setImmediate(resolve));
+  // one setImmediate drains every microtask the event set in motion; the
+  // gated scenarios release several chained storage roundtrips at once, so a
+  // few turns are waited out
+  const settle = () => {
+    let p = Promise.resolve();
+    for (let i = 0; i < 4; i += 1) {
+      p = p.then(() => new Promise(resolve => setImmediate(resolve)));
+    }
+    return p;
+  };
   const fire = async d => {
     events.listeners[0](d);
+    await settle();
+  };
+  const fireCommit = async d => {
+    navEvents.listeners[0](d);
     await settle();
   };
   const record = tabId => session.get('tab-' + tabId);
@@ -179,9 +223,24 @@ const boot = () => {
     }
     sandbox.chrome.runtime.lastError = undefined;
   };
-  return {fire, record, icons, titles, performCalls, local: localStore, native, set answer(o) {
-    answer = o;
-  }};
+  return {
+    fire,
+    fireCommit,
+    settle,
+    record,
+    icons,
+    titles,
+    performCalls,
+    local: localStore,
+    native,
+    session: {
+      hold: () => gate.hold(),
+      release: () => gate.release()
+    },
+    set answer(o) {
+      answer = o;
+    }
+  };
 };
 
 const MAIN = {
@@ -348,6 +407,60 @@ const MAIN = {
     env5.native.reply({stdout: 'OLD-OUTPUT'});
     check('the stale exec does not overwrite the title', env5.titles.length, 1);
     check('the stale exec output is not applied', env5.titles[0].title.includes('OLD-OUTPUT'), false);
+  }
+
+  // 5. a sub_frame that reads its generation while the write of its own
+  //    navigation is still uncommitted must not be dropped: the record read
+  //    is chained like any write, so the frame of the new page attaches to
+  //    the new record and its resolution starts
+  {
+    const env = boot();
+    env.session.hold();
+    await env.fire({...MAIN, timeStamp: 1000});
+    // the sub_frame event is dispatched before the main_frame write lands;
+    // a plain snapshot read would observe the pre-navigation state here and
+    // the guarded write of this frame would be declined later
+    await env.fire({
+      ip: '1.2.3.4',
+      tabId: 1,
+      url: 'https://example.com/x.js',
+      type: 'sub_frame',
+      timeStamp: 2000,
+      statusLine: '200'
+    });
+    env.session.release();
+    await env.settle();
+    const tab = env.record(1);
+    check('the uncommitted navigation is recorded', tab && tab.gen, 1);
+    check('the racing frame is recorded', Object.keys(tab && tab.frames || {})[0], '1.2.3.4 example.com');
+    check('the racing frame resolution started', env.performCalls.length, 2);
+    check('the racing frame resolved', (Object.values(tab && tab.frames || {})[0] || {}).country, 'US');
+  }
+
+  // 6. the webNavigation commit of a navigation whose webRequest record is
+  //    still uncommitted must not re-resolve it: the chained read observes
+  //    the uncommitted navigation and the dedup bails before the record of
+  //    the very same navigation is replaced
+  {
+    const env = boot();
+    env.local.set('dns', true);
+    env.session.hold();
+    await env.fire({...MAIN, timeStamp: 1000});
+    const commit = env.fireCommit({
+      tabId: 1,
+      url: 'https://example.com/',
+      frameId: 0,
+      timeStamp: 1200
+    });
+    env.session.release();
+    await env.settle();
+    env.native.reply({address: '1.2.3.4', family: 4});
+    await env.settle();
+    await commit;
+    const tab = env.record(1);
+    check('the uncommitted navigation dedups against webRequest', env.native.calls.length, 0);
+    check('the webRequest record is not replaced', tab && tab.gen, 1);
+    check('the webRequest timestamp is not replaced', tab && tab.timeStamp, 1000);
   }
 
   console.log(`${total - failed}/${total} passed`);

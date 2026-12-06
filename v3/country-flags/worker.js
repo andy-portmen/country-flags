@@ -152,7 +152,9 @@ const pp = {
 // serialized and the record is re-read immediately before each write. `fn`
 // receives the fresh record (possibly undefined) and returns the next state,
 // or nothing to decline the write. `fn` must stay synchronous and must not
-// call `mutate` itself.
+// call `mutate` itself. Reads that must not observe a stale record (a
+// generation that guards a later write, a dedup check) are chained the same
+// way; their `fn` only observes and declines the write.
 const chains = new Map();
 const mutate = (tabId, fn) => {
   const run = async () => {
@@ -485,9 +487,13 @@ const onResponseStarted = async d => {
   }
   else {
     // a sub_frame attaches to whatever record exists right now; its
-    // generation is remembered so that a newer navigation drops this frame
-    const snapshot = await pp.get(tabId);
-    gen = snapshot ? (snapshot.gen || 0) : 0;
+    // generation is remembered so that a newer navigation drops this frame.
+    // The read is chained like any write: a plain snapshot can predate the
+    // uncommitted write of a navigation dispatched moments earlier and would
+    // then drop the frame of the new page together with its resolution
+    await mutate(tabId, t => {
+      gen = t ? (t.gen || 0) : 0;
+    });
   }
 
   if (utils.isPrivate(ip)) {
@@ -599,7 +605,15 @@ chrome.webNavigation.onCommitted.addListener(async d => {
     return;
   }
 
-  const snapshot = await pp.get(tabId);
+  // the record as of this event's turn in the mutation chain; the read is
+  // chained like any write, so a write of a navigation dispatched moments
+  // earlier is observed here. A stale snapshot would defeat the dedup below
+  // and the fallback would redundantly re-resolve (and replace) the very
+  // navigation that webRequest is already handling
+  let snapshot;
+  await mutate(tabId, t => {
+    snapshot = t;
+  });
   // the generation this fallback belongs to; it is compared right before the
   // error write below since the xDNS attempt can take up to 5 seconds
   const gen = snapshot ? (snapshot.gen || 0) : 0;
