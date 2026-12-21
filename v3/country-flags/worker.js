@@ -542,7 +542,7 @@ chrome.storage.onChanged.addListener(ps => {
 
 // use in case ip is not resolved by top_frame request
 const xDNS = href => new Promise((resolve, reject) => {
-  const {origin, hostname} = new URL(href);
+  const {origin, hostname, port} = new URL(href);
 
   if (utils.isPrivate(hostname)) {
     return resolve({
@@ -589,13 +589,29 @@ const xDNS = href => new Promise((resolve, reject) => {
     // nor an error state. Such an event is ignored instead, the listener
     // stays registered and the 5s timeout remains the backstop that turns
     // an IP-less probe into the regular rejected path
-    if (d.ip) {
+    if (!d.ip) {
+      return;
+    }
+    // the filter below matches the host on any scheme and port; only the
+    // response of this probe's host and port is accepted
+    let u;
+    try {
+      u = new URL(d.url);
+    }
+    catch (e) {
+      return;
+    }
+    if (u.hostname === hostname && u.port === port) {
       done(d);
     }
   };
   const id = setTimeout(() => done(null, Error('timeout')), 5000);
+  // the filter carries neither the scheme nor the port: Firefox match
+  // patterns do not support ports ("host:8080" never matches any URL), and
+  // the default MV3 CSP of Firefox (upgrade-insecure-requests) turns the
+  // http:// probe into an https:// request
   chrome.webRequest.onResponseStarted.addListener(init, {
-    urls: [probeUrl],
+    urls: ['*://' + hostname + '/'],
     types: ['xmlhttprequest']
   }, []);
 
