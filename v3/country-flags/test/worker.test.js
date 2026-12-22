@@ -92,13 +92,16 @@ const boot = () => {
 
   const makeEvents = () => ({
     listeners: [],
-    addListener(fn) {
+    filters: [],
+    addListener(fn, filter) {
       this.listeners.push(fn);
+      this.filters.push(filter);
     },
     removeListener(fn) {
       const index = this.listeners.indexOf(fn);
       if (index !== -1) {
         this.listeners.splice(index, 1);
+        this.filters.splice(index, 1);
       }
     }
   });
@@ -277,6 +280,9 @@ const boot = () => {
     events: {
       get listeners() {
         return events.listeners;
+      },
+      get filters() {
+        return events.filters;
       }
     },
     session: {
@@ -588,6 +594,40 @@ const MAIN = {
     const tab = env.record(1);
     check('the IP-less probe times out into an error record', tab && tab.error, 'timeout');
     check('the timed-out lookup releases the probe listener', env.events.listeners.length, 1);
+  }
+
+  // 9. the probe filter carries neither the scheme nor the port: Firefox
+  //    match patterns do not support ports and its MV3 CSP upgrades the
+  //    http:// probe to https://. The listener accepts the response of the
+  //    probe's own host and port only
+  {
+    const env = boot();
+    const commit = env.fireCommit({
+      tabId: 1,
+      url: 'http://example.com:8080/page',
+      frameId: 0,
+      timeStamp: 1000
+    });
+    await env.settle();
+    check('the probe requests the origin root with its port', env.probes[0], 'http://example.com:8080/');
+    check('the probe filter has no scheme and no port', JSON.stringify(env.events.filters[1].urls), '["*://example.com/"]');
+    await env.fireProbe({
+      url: 'https://example.com:8443/',
+      type: 'xmlhttprequest',
+      ip: '5.6.7.8',
+      statusLine: 'HTTP/1.1 200 OK'
+    });
+    check('a response on another port does not resolve the lookup', env.record(1), undefined);
+    await env.fireProbe({
+      url: 'https://example.com:8080/',
+      type: 'xmlhttprequest',
+      ip: '1.2.3.4',
+      statusLine: 'HTTP/1.1 200 OK'
+    });
+    await commit;
+    const tab = env.record(1);
+    check('the upgraded probe response resolves the lookup', tab && tab.ip, '1.2.3.4');
+    check('the record keeps the tab URL', tab && tab.url, 'http://example.com:8080/page');
   }
 
   console.log(`${total - failed}/${total} passed`);
