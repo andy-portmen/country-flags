@@ -9,7 +9,7 @@ chrome.tabs.onRemoved.addListener(tabId => delete tabs[tabId]);
 
 // use in case ip is not resolved by top_frame request
 const xDNS = href => new Promise((resolve, reject) => {
-  const {hostname, origin} = new URL(href);
+  const {hostname, port} = new URL(href);
   if (typeof browser !== 'undefined' && browser.dns) {
     return browser.dns.resolve(hostname).then(d => resolve({
       ip: d.addresses[0],
@@ -30,10 +30,29 @@ const xDNS = href => new Promise((resolve, reject) => {
       resolve(d);
     }
   };
-  const init = d => done(d);
+  const init = d => {
+    if (!d.ip) {
+      return;
+    }
+    // the filter matches the host on any scheme and port; only accept the
+    // response of this probe's host and port
+    let u;
+    try {
+      u = new URL(d.url);
+    }
+    catch (e) {
+      return;
+    }
+    if (u.hostname === hostname && u.port === port) {
+      done(d);
+    }
+  };
   const id = setTimeout(() => done(null, Error('timeout')), 5000);
+  // Firefox match patterns do not support ports, and an http:// probe may be
+  // upgraded to https://; the response URL is checked for the probe's host
+  // and port instead
   chrome.webRequest.onResponseStarted.addListener(init, {
-    urls: [origin + '/*'],
+    urls: ['*://' + hostname + '/'],
     types: ['xmlhttprequest']
   }, []);
 

@@ -21,7 +21,7 @@ const selfOrigin = new URL(chrome.runtime.getURL('')).origin;
 // xDNS jobs currently in flight, keyed by the origin they resolve for
 const inflight = new Map();
 
-const xDNSRun = (origin, href) => new Promise((resolve, reject) => {
+const xDNSRun = (href, hostname, port) => new Promise((resolve, reject) => {
   const controller = new AbortController();
   const signal = controller.signal;
   const done = (d, e) => {
@@ -36,6 +36,23 @@ const xDNSRun = (origin, href) => new Promise((resolve, reject) => {
     }
   };
   const init = d => {
+    // a socket-less response (disk cache, a service worker, ...) reports no
+    // ip; ignore it and let the timeout or a real response settle the lookup
+    if (!d.ip) {
+      return;
+    }
+    // the filter below matches the host on any scheme and port; only the
+    // response of this probe's host and port is accepted
+    let responseUrl;
+    try {
+      responseUrl = new URL(d.url);
+    }
+    catch (e) {
+      return;
+    }
+    if (responseUrl.hostname !== hostname || responseUrl.port !== port) {
+      return;
+    }
     // only accept requests issued by this extension itself: an XHR from any
     // page carries that page's tab id, and fetches issued by the page's own
     // service worker report tabId -1 as well, so the extension's origin must
@@ -59,8 +76,12 @@ const xDNSRun = (origin, href) => new Promise((resolve, reject) => {
     }
   };
   const id = setTimeout(() => done(null, Error('timeout')), 5000);
+  // the filter carries neither the scheme nor the port: Firefox match
+  // patterns do not support ports ("host:8080" never matches any URL), and
+  // the default MV3 CSP of Firefox (upgrade-insecure-requests) turns an
+  // http:// request into an https:// request
   chrome.webRequest.onResponseStarted.addListener(init, {
-    urls: [origin + '/*'],
+    urls: ['*://' + hostname + '/'],
     types: ['xmlhttprequest']
   }, []);
 
@@ -69,7 +90,7 @@ const xDNSRun = (origin, href) => new Promise((resolve, reject) => {
     // https://github.com/andy-portmen/country-flags/issues/79#issuecomment-1186255111
     // 'omit' keeps the user's cookie jar out of this emulated navigation and
     // 'manual' stops at redirects: a cross-origin redirect would leave this
-    // origin-scoped listener unanswered and must not be fetched
+    // host-scoped listener unanswered and must not be fetched
     credentials: 'omit',
     redirect: 'manual',
     signal
@@ -84,9 +105,9 @@ const xDNSRun = (origin, href) => new Promise((resolve, reject) => {
 
 // use in case ip is not resolved by top_frame request
 const xDNS = href => new Promise((resolve, reject) => {
-  let origin;
+  let origin, hostname, port;
   try {
-    origin = new URL(href).origin;
+    ({origin, hostname, port} = new URL(href));
   }
   catch (e) {
     return reject(e);
@@ -97,7 +118,7 @@ const xDNS = href => new Promise((resolve, reject) => {
   if (inflight.has(origin)) {
     return inflight.get(origin).then(resolve, reject);
   }
-  const job = xDNSRun(origin, href);
+  const job = xDNSRun(href, hostname, port);
   inflight.set(origin, job);
   // clear the slot once the job settled, rejected or not
   job.catch(() => {}).then(() => inflight.delete(origin));
