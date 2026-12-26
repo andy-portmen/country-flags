@@ -1,7 +1,7 @@
 {
   "name": "Server IP",
   "description": "Displays server IP address on every website",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "manifest_version": 3,
   "permissions": [
     "storage",

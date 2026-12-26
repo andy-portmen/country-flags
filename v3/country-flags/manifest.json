@@ -3,7 +3,7 @@
   "name": "Country Flags & IP Whois",
   "description": "__MSG_appDesc__",
   "default_locale": "en",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "permissions": [
     "storage",
     "webRequest",
